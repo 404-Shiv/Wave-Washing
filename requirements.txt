@@ -1,0 +1,12 @@
+# WAVE WASHING - Phase 1+ Backend Dependencies
+fastapi==0.115.0
+uvicorn==0.30.0
+SQLAlchemy==2.0.50
+pydantic==2.9.0
+pydantic-settings==2.14.2
+httpx==0.28.1
+python-dotenv==1.0.1
+python-multipart==0.0.21
+reportlab==4.4.9
+pytest==9.1.1
+pytest-asyncio==1.4.0
