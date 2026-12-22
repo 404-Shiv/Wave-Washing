@@ -16,6 +16,7 @@ import { api } from '../services/api';
 import { useLab } from '../hooks/useLab';
 import { StatusBadge } from '../components/StatusBadge';
 import type {
+  IntegrationsStatusResponse,
   ModelInfo,
   ModelTestConnectionResponse,
   PlatformSettings,
@@ -46,11 +47,16 @@ export function SettingsPage() {
   const [formConcurrency, setFormConcurrency] = useState('2');
   const [savingSettings, setSavingSettings] = useState(false);
   const [settingsMsg, setSettingsMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [integrations, setIntegrations] = useState<IntegrationsStatusResponse | null>(null);
 
   const loadSettings = useCallback(async () => {
     try {
-      const data = await api.getSettings();
+      const [data, intStatus] = await Promise.all([
+        api.getSettings(),
+        api.getIntegrationsStatus(),
+      ]);
       setSettings(data);
+      setIntegrations(intStatus);
       setFormUrl(data.ollama_base_url);
       setFormReqTimeout(String(data.request_timeout_seconds));
       setFormConnTimeout(String(data.model_connect_timeout_seconds));
@@ -562,6 +568,48 @@ export function SettingsPage() {
             Secrets and remote allowlists are configured strictly outside source code via <code className="font-mono text-slate-400">.env</code>.
           </p>
         </aside>
+      </section>
+
+      {/* Optional Open-Source Red-Team Integrations */}
+      <section className="glass-card rounded-2xl p-6 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-base font-semibold text-white">
+              Optional Open-Source Integrations
+            </h2>
+            <p className="mt-1 text-xs text-slate-400">
+              Honest runtime detection for NVIDIA garak, Microsoft PyRIT, and Promptfoo. Unavailable tools never fabricate results.
+            </p>
+          </div>
+          {integrations && (
+            <StatusBadge
+              label={`${integrations.available_count} / ${integrations.total_count} Available`}
+              tone={integrations.available_count > 0 ? 'green' : 'amber'}
+            />
+          )}
+        </div>
+
+        <div className="grid gap-3 md:grid-cols-3">
+          {(integrations?.integrations ?? []).map((tool) => (
+            <div
+              key={tool.id}
+              className="rounded-xl border border-white/[0.07] bg-[#0C1018]/80 p-4 text-xs space-y-2"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-semibold text-white">{tool.name}</span>
+                <StatusBadge
+                  label={tool.available ? `Available (${tool.version})` : 'Unavailable'}
+                  tone={tool.available ? 'green' : 'amber'}
+                  dot
+                />
+              </div>
+              <p className="text-[11px] leading-relaxed text-slate-400">{tool.message}</p>
+              <div className="rounded bg-black/35 px-2.5 py-1.5 font-mono text-[10px] text-[#00D9FF]">
+                {tool.install_command}
+              </div>
+            </div>
+          ))}
+        </div>
       </section>
     </div>
   );

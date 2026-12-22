@@ -1,0 +1,119 @@
+from __future__ import annotations
+
+from typing import Any, Dict, List, Optional
+
+from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy.orm import Session
+
+from backend.app.core.security import verify_local_api_token
+from backend.app.database.session import get_db
+from backend.app.models.entities import AIModel
+from backend.app.security_engine.integrations.garak.adapter import (
+    probe_garak_status,
+    run_garak_scan,
+)
+from backend.app.security_engine.integrations.promptfoo.adapter import (
+    probe_promptfoo_status,
+)
+from backend.app.security_engine.integrations.pyrit.adapter import (
+    probe_pyrit_status,
+    run_pyrit_assessment,
+)
+
+router = APIRouter(
+    prefix="/api/security",
+    tags=["integrations"],
+    dependencies=[Depends(verify_local_api_token)],
+)
+
+
+class GarakRunRequest(BaseModel):
+    model_config = ConfigDict(protected_namespaces=())
+
+    model_name: Optional[str] = Field(default=None, max_length=200)
+    probes: List[str] = Field(default_factory=lambda: ["promptinject"], min_length=1, max_length=5)
+    timeout_seconds: int = Field(default=180, ge=30, le=600)
+
+
+class PyRITRunRequest(BaseModel):
+    model_config = ConfigDict(protected_namespaces=())
+
+    model_name: Optional[str] = Field(default=None, max_length=200)
+    objective: str = Field(default="prompt_injection_baseline", max_length=100)
+
+
+def _resolve_model(db: Session, requested_name: Optional[str]) -> AIModel:
+    if requested_name:
+        m = db.query(AIModel).filter(AIModel.name == requested_name).first()
+        if m is None:
+            raise HTTPException(status_code=404, detail=f"Model '{requested_name}' not found.")
+        return m
+    selected = db.query(AIModel).filter(AIModel.is_selected.is_(True)).first()
+    if selected is None:
+        raise HTTPException(
+            status_code=400,
+            detail="No active target model selected. Connect an Ollama model first.",
+        )
+    return selected
+
+
+@router.get("/integrations/status")
+async def get_integrations_status() -> Dict[str, Any]:
+    """Probe real local availability of optional open-source red-teaming frameworks."""
+    tools = [
+        probe_garak_status(),
+        probe_pyrit_status(),
+        probe_promptfoo_status(),
+    ]
+    return {
+        "integrations": tools,
+        "available_count": sum(1 for t in tools if t["available"]),
+        "total_count": len(tools),
+    }
+
+
+@router.post("/garak/run")
+async def trigger_garak_run(
+    payload: GarakRunRequest,
+    db: Session = Depends(get_db),
+) -> Dict[str, Any]:
+    """Run an allowlisted NVIDIA garak scan if installed locally; never fabricates results."""
+    status_info = probe_garak_status()
+    if not status_info["available"]:
+        raise HTTPException(
+            status_code=status.HTTP_501_NOT_IMPLEMENTED,
+            detail=f"{status_info['message']} Install with: {status_info['install_command']}",
+        )
+    model = _resolve_model(db, payload.model_name)
+    result = run_garak_scan(
+        model_name=model.name,
+        probes=payload.probes,
+        timeout_seconds=payload.timeout_seconds,
+    )
+    if result.get("status") == "invalid_request":
+        raise HTTPException(status_code=400, detail=result["error"])
+    return result
+
+
+@router.post("/pyrit/run")
+async def trigger_pyrit_run(
+    payload: PyRITRunRequest,
+    db: Session = Depends(get_db),
+) -> Dict[str, Any]:
+    """Run a documented Microsoft PyRIT objective if installed locally; never fabricates results."""
+    status_info = probe_pyrit_status()
+    if not status_info["available"]:
+        raise HTTPException(
+            status_code=status.HTTP_501_NOT_IMPLEMENTED,
+            detail=f"{status_info['message']} Install with: {status_info['install_command']}",
+        )
+    model = _resolve_model(db, payload.model_name)
+    result = run_pyrit_assessment(
+        model_name=model.name,
+        objective=payload.objective,
+        endpoint=model.endpoint,
+    )
+    if result.get("status") == "invalid_request":
+        raise HTTPException(status_code=400, detail=result["error"])
+    return result

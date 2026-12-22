@@ -4,6 +4,7 @@ import type {
   CreateTestCasePayload,
   DatasetImportResponse,
   HealthResponse,
+  IntegrationsStatusResponse,
   ModelInfo,
   ModelsListResponse,
   ModelTestConnectionResponse,
@@ -218,4 +219,7 @@ export const api = {
 
   exportReportUrl: (reportId: string, format: 'pdf' | 'json') =>
     `${API_BASE}/api/security/reports/${reportId}/export?format=${format}`,
+
+  getIntegrationsStatus: () =>
+    request<IntegrationsStatusResponse>('/api/security/integrations/status'),
 };

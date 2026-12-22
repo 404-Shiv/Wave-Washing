@@ -6,7 +6,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from backend.app.api import categories, datasets, health, models, reports, security, settings as settings_api
+from backend.app.api import categories, datasets, health, integrations, models, reports, security, settings as settings_api
 from backend.app.core.config import get_settings
 from backend.app.database.session import SessionLocal, init_db
 from backend.app.security_engine.attack_generator.dataset_loader import seed_builtin_test_cases
@@ -61,6 +61,7 @@ def create_app() -> FastAPI:
     app.include_router(security.router)
     app.include_router(datasets.router)
     app.include_router(reports.router)
+    app.include_router(integrations.router)
     app.include_router(settings_api.router)
 
     return app

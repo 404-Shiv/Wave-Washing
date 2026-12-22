@@ -68,6 +68,23 @@ export interface PlatformSettingsUpdate {
   max_concurrent_tests?: number;
 }
 
+export interface IntegrationToolStatus {
+  id: string;
+  name: string;
+  available: boolean;
+  status: 'available' | 'unavailable' | string;
+  version: string | null;
+  interface: string;
+  install_command: string;
+  message: string;
+}
+
+export interface IntegrationsStatusResponse {
+  integrations: IntegrationToolStatus[];
+  available_count: number;
+  total_count: number;
+}
+
 export interface AppNotification {
   id: string;
   title: string;
