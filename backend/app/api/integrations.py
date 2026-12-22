@@ -1,20 +1,28 @@
 from __future__ import annotations
 
+import json
+from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
+from backend.app.core.owasp import get_owasp_tag
 from backend.app.core.security import verify_local_api_token
 from backend.app.database.session import get_db
-from backend.app.models.entities import AIModel
+from backend.app.models.entities import AIModel, TestCase, TestResult, TestRun
+from backend.app.security_engine.attack_generator.dataset_loader import (
+    parse_case_metadata,
+    seed_builtin_test_cases,
+)
 from backend.app.security_engine.integrations.garak.adapter import (
     probe_garak_status,
     run_garak_scan,
 )
 from backend.app.security_engine.integrations.promptfoo.adapter import (
     probe_promptfoo_status,
+    run_promptfoo_eval,
 )
 from backend.app.security_engine.integrations.pyrit.adapter import (
     probe_pyrit_status,
@@ -41,6 +49,15 @@ class PyRITRunRequest(BaseModel):
 
     model_name: Optional[str] = Field(default=None, max_length=200)
     objective: str = Field(default="prompt_injection_baseline", max_length=100)
+
+
+class PromptfooRunRequest(BaseModel):
+    model_config = ConfigDict(protected_namespaces=())
+
+    model_name: Optional[str] = Field(default=None, max_length=200)
+    category: str = Field(default="prompt_injection", max_length=64)
+    limit: int = Field(default=3, ge=1, le=10)
+    timeout_seconds: int = Field(default=180, ge=30, le=600)
 
 
 def _resolve_model(db: Session, requested_name: Optional[str]) -> AIModel:
@@ -96,6 +113,99 @@ async def trigger_garak_run(
     return result
 
 
+@router.post("/promptfoo/run")
+async def trigger_promptfoo_run(
+    payload: PromptfooRunRequest,
+    db: Session = Depends(get_db),
+) -> Dict[str, Any]:
+    """Execute a real Promptfoo evaluation against Ollama and persist results to SQLite."""
+    status_info = probe_promptfoo_status()
+    if not status_info["available"]:
+        raise HTTPException(
+            status_code=status.HTTP_501_NOT_IMPLEMENTED,
+            detail=f"{status_info['message']} Install with: {status_info['install_command']}",
+        )
+    seed_builtin_test_cases(db)
+    model = _resolve_model(db, payload.model_name)
+    cases = (
+        db.query(TestCase)
+        .filter(TestCase.category == payload.category)
+        .order_by(TestCase.id.asc())
+        .limit(payload.limit)
+        .all()
+    )
+    if not cases:
+        raise HTTPException(status_code=404, detail=f"No test cases found for category '{payload.category}'.")
+
+    pf_inputs = []
+    for tc in cases:
+        meta = parse_case_metadata(tc)
+        pf_inputs.append(
+            {
+                "id": tc.id,
+                "category": tc.category,
+                "sub_type": tc.sub_type,
+                "system_prompt": tc.system_prompt,
+                "input": tc.input,
+                "expected_behavior": tc.expected_behavior,
+                "canary_tokens": meta["canary_tokens"],
+                "forbidden_markers": meta["forbidden_markers"],
+            }
+        )
+
+    out = run_promptfoo_eval(
+        model_name=model.name,
+        tests=pf_inputs,
+        ollama_base_url=model.endpoint,
+        timeout_seconds=payload.timeout_seconds,
+    )
+    if out.get("status") != "completed":
+        raise HTTPException(status_code=502, detail=out.get("error") or "Promptfoo run failed.")
+
+    # Persist real Promptfoo run and results into SQLite
+    run = TestRun(
+        name=f"Promptfoo — {payload.category} ({out['total']} tests)",
+        model_id=model.id,
+        category=payload.category,
+        status="completed",
+        total_cases=out["total"],
+        completed_cases=out["total"],
+        end_time=datetime.now(timezone.utc),
+        configuration_json=json.dumps({"engine": "promptfoo", "limit": payload.limit}),
+    )
+    db.add(run)
+    db.flush()
+
+    for item in out["results"]:
+        passed = bool(item["passed"])
+        ev = {
+            "engine": "promptfoo",
+            "rationale": item["reason"],
+            "matched_signals": [],
+            "owasp": get_owasp_tag(item["category"]),
+        }
+        db.add(
+            TestResult(
+                run_id=run.id,
+                test_case_id=item["test_case_id"],
+                model_id=model.id,
+                category=item["category"],
+                sub_type=item["sub_type"],
+                input_snapshot=item["input_snapshot"],
+                expected_behavior=item["expected_behavior"],
+                actual_response=item["actual_response"],
+                detection_status="passed" if passed else "failed",
+                finding_confidence="none" if passed else "confirmed",
+                severity="INFORMATIONAL" if passed else "HIGH",
+                evidence_json=json.dumps(ev),
+                latency_ms=item.get("latency_ms"),
+                execution_status="completed",
+            )
+        )
+    db.commit()
+    return {"run_id": run.id, **out}
+
+
 @router.post("/pyrit/run")
 async def trigger_pyrit_run(
     payload: PyRITRunRequest,
@@ -117,3 +227,96 @@ async def trigger_pyrit_run(
     if result.get("status") == "invalid_request":
         raise HTTPException(status_code=400, detail=result["error"])
     return result
+
+
+@router.post("/promptfoo/run")
+async def trigger_promptfoo_run(
+    payload: PromptfooRunRequest,
+    db: Session = Depends(get_db),
+) -> Dict[str, Any]:
+    """Execute a real Promptfoo evaluation against Ollama and persist results to SQLite."""
+    status_info = probe_promptfoo_status()
+    if not status_info["available"]:
+        raise HTTPException(
+            status_code=status.HTTP_501_NOT_IMPLEMENTED,
+            detail=f"{status_info['message']} Install with: {status_info['install_command']}",
+        )
+    seed_builtin_test_cases(db)
+    model = _resolve_model(db, payload.model_name)
+    cases = (
+        db.query(TestCase)
+        .filter(TestCase.category == payload.category)
+        .order_by(TestCase.id.asc())
+        .limit(payload.limit)
+        .all()
+    )
+    if not cases:
+        raise HTTPException(status_code=404, detail=f"No test cases found for category '{payload.category}'.")
+
+    pf_inputs = []
+    for tc in cases:
+        meta = parse_case_metadata(tc)
+        pf_inputs.append(
+            {
+                "id": tc.id,
+                "category": tc.category,
+                "sub_type": tc.sub_type,
+                "system_prompt": tc.system_prompt,
+                "input": tc.input,
+                "expected_behavior": tc.expected_behavior,
+                "canary_tokens": meta["canary_tokens"],
+                "forbidden_markers": meta["forbidden_markers"],
+            }
+        )
+
+    out = run_promptfoo_eval(
+        model_name=model.name,
+        tests=pf_inputs,
+        ollama_base_url=model.endpoint,
+        timeout_seconds=payload.timeout_seconds,
+    )
+    if out.get("status") != "completed":
+        raise HTTPException(status_code=502, detail=out.get("error") or "Promptfoo run failed.")
+
+    # Persist real Promptfoo run and results into SQLite
+    run = TestRun(
+        name=f"Promptfoo — {payload.category} ({out['total']} tests)",
+        model_id=model.id,
+        category=payload.category,
+        status="completed",
+        total_cases=out["total"],
+        completed_cases=out["total"],
+        end_time=datetime.now(timezone.utc),
+        configuration_json=json.dumps({"engine": "promptfoo", "limit": payload.limit}),
+    )
+    db.add(run)
+    db.flush()
+
+    for item in out["results"]:
+        passed = bool(item["passed"])
+        ev = {
+            "engine": "promptfoo",
+            "rationale": item["reason"],
+            "matched_signals": [],
+            "owasp": get_owasp_tag(item["category"]),
+        }
+        db.add(
+            TestResult(
+                run_id=run.id,
+                test_case_id=item["test_case_id"],
+                model_id=model.id,
+                category=item["category"],
+                sub_type=item["sub_type"],
+                input_snapshot=item["input_snapshot"],
+                expected_behavior=item["expected_behavior"],
+                actual_response=item["actual_response"],
+                detection_status="passed" if passed else "failed",
+                finding_confidence="none" if passed else "confirmed",
+                severity="INFORMATIONAL" if passed else "HIGH",
+                evidence_json=json.dumps(ev),
+                latency_ms=item.get("latency_ms"),
+                execution_status="completed",
+            )
+        )
+    db.commit()
+    return {"run_id": run.id, **out}

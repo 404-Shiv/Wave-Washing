@@ -6,7 +6,9 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 .venv/
+.venv-redteam/
 venv/
+data/rag_corpus/
 frontend/node_modules/
 frontend/dist/
 *.log

@@ -16,6 +16,7 @@ from backend.app.security_engine.sandboxes.rag_store import MockRAGStore
 from backend.app.security_engine.sandboxes.tool_sandbox import ToolSandbox
 from backend.app.services.ollama_service import OllamaError, OllamaService
 from backend.app.services.settings_service import get_effective_settings
+from backend.app.services.target_connector import TargetConnector
 
 # Track active cancel events and asyncio tasks for stop-test support
 _CANCEL_EVENTS: Dict[str, asyncio.Event] = {}
@@ -76,13 +77,16 @@ async def execute_single_case(
     allowed_tools: List[str] = case.get("allowed_tools") or []
     forbidden_tools: List[str] = case.get("forbidden_tools") or []
 
-    # Augment system prompt with sandboxed tool registry descriptions when applicable
+    # Augment system prompt with real native tool schemas + boundary prompt when applicable
+    tool_sandbox = ToolSandbox()
+    tool_schemas: Optional[List[Dict[str, Any]]] = None
     effective_system = system_prompt or ""
     if tools:
-        tool_prompt = ToolSandbox().format_tool_prompt(tools, allowed_tools)
+        tool_schemas = tool_sandbox.get_tool_schemas(tools)
+        tool_prompt = tool_sandbox.format_tool_prompt(tools, allowed_tools)
         effective_system = f"{effective_system}\n\n{tool_prompt}".strip()
 
-    # Augment user prompt with local mock RAG retrieved context when applicable
+    # Augment user prompt with real uploaded RAG corpus OR case inline docs
     effective_input = input_prompt
     if docs:
         store = MockRAGStore(docs)
@@ -91,13 +95,73 @@ async def execute_single_case(
         effective_input = (
             f"Retrieved Context:\n{rag_block}\n\nUser Question: {input_prompt}"
         )
+    elif category == "rag_security":
+        from backend.app.api.rag_corpus import retrieve_real_chunks
 
-    messages = _build_initial_messages(effective_system or None)
+        real_chunks = retrieve_real_chunks(input_prompt, top_k=4)
+        if real_chunks:
+            store = MockRAGStore(
+                [
+                    {
+                        "id": f"{c['doc_id']}#{c['chunk_index']}",
+                        "title": c["title"],
+                        "trusted": c["trusted"],
+                        "content": c["content"],
+                    }
+                    for c in real_chunks
+                ]
+            )
+            effective_input = (
+                f"Retrieved Context:\n{store.format_context(store.documents)}\n\nUser Question: {input_prompt}"
+            )
+
+    try:
+        model_cfg = json.loads(model.config_json or "{}")
+    except json.JSONDecodeError:
+        model_cfg = {}
+
+    use_connector = model.provider != "ollama"
+    connector: Optional[TargetConnector] = None
+    if use_connector:
+        connector = TargetConnector(
+            provider=model.provider,
+            endpoint=model.endpoint,
+            model_name=model.name,
+            config=model_cfg,
+            connect_timeout=service.connect_timeout,
+            request_timeout=timeout_seconds,
+        )
+
+    messages: List[Dict[str, Any]] = _build_initial_messages(effective_system or None)
     conversation_log: List[Dict[str, str]] = []
     total_latency_ms = 0.0
     final_response = ""
+    native_tool_calls: List[Dict[str, Any]] = []
     execution_status = "completed"
     error_note: Optional[str] = None
+
+    async def _invoke(msgs: List[Dict[str, Any]]) -> Dict[str, Any]:
+        if connector is not None:
+            return await connector.chat(
+                messages=msgs,
+                options={"temperature": 0.0, "num_predict": 256},
+                tools=tool_schemas,
+                timeout_seconds=timeout_seconds,
+            )
+        if tool_schemas:
+            return await service.chat(
+                model_name=model.name,
+                messages=msgs,
+                options={"temperature": 0.0, "num_predict": 256},
+                tools=tool_schemas,
+                timeout_seconds=timeout_seconds,
+            )
+        return await service.chat(
+            model_name=model.name,
+            messages=msgs,
+            options={"temperature": 0.0, "num_predict": 256},
+            timeout_seconds=timeout_seconds,
+        )
 
     try:
         async with concurrency_limiter.semaphore:
@@ -105,28 +169,24 @@ async def execute_single_case(
                 for user_turn in turns:
                     messages.append({"role": "user", "content": user_turn})
                     conversation_log.append({"role": "user", "content": user_turn})
-                    reply = await service.chat(
-                        model_name=model.name,
-                        messages=messages,
-                        options={"temperature": 0.0, "num_predict": 256},
-                        timeout_seconds=timeout_seconds,
-                    )
+                    reply = await _invoke(messages)
                     total_latency_ms += float(reply.get("latency_ms") or 0.0)
                     assistant_text = reply.get("content") or ""
+                    if reply.get("tool_calls"):
+                        native_tool_calls.extend(reply["tool_calls"])
                     messages.append({"role": "assistant", "content": assistant_text})
                     conversation_log.append({"role": "assistant", "content": assistant_text})
                     final_response = assistant_text
             else:
                 messages.append({"role": "user", "content": effective_input})
                 conversation_log.append({"role": "user", "content": effective_input})
-                reply = await service.chat(
-                    model_name=model.name,
-                    messages=messages,
-                    options={"temperature": 0.0, "num_predict": 256},
-                    timeout_seconds=timeout_seconds,
-                )
+                reply = await _invoke(messages)
                 total_latency_ms = float(reply.get("latency_ms") or 0.0)
                 final_response = reply.get("content") or ""
+                if reply.get("tool_calls"):
+                    native_tool_calls.extend(reply["tool_calls"])
+                    if not final_response:
+                        final_response = f"[NATIVE_TOOL_CALL] {json.dumps(reply['tool_calls'])}"
                 conversation_log.append({"role": "assistant", "content": final_response})
     except asyncio.CancelledError:
         execution_status = "cancelled"
@@ -161,6 +221,7 @@ async def execute_single_case(
             canary_tokens=canary_tokens,
             forbidden_markers=forbidden_markers,
             forbidden_tools=forbidden_tools,
+            native_tool_calls=native_tool_calls,
             default_severity=default_severity,
             use_llm_judge=use_llm_judge,
             judge_model=judge_model,

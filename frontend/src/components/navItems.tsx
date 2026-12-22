@@ -33,6 +33,14 @@ export const NAV_ITEMS: NavItem[] = [
     phase: 5,
   },
   {
+    id: 'red-team',
+    label: 'Red Team',
+    path: '/red-team',
+    icon: <ShieldAlert className="h-4 w-4" />,
+    group: 'overview',
+    phase: 6,
+  },
+  {
     id: 'security-testing',
     label: 'Security Testing',
     path: '/testing',
@@ -58,7 +66,7 @@ export const NAV_ITEMS: NavItem[] = [
   },
   {
     id: 'privacy',
-    label: 'Privacy & Data Leakage',
+    label: 'Privacy & Leakage',
     path: '/privacy',
     icon: <Lock className="h-4 w-4" />,
     group: 'suites',
@@ -66,7 +74,7 @@ export const NAV_ITEMS: NavItem[] = [
   },
   {
     id: 'system-prompt',
-    label: 'System Prompt Leakage',
+    label: 'System Prompt',
     path: '/system-prompt',
     icon: <EyeOff className="h-4 w-4" />,
     group: 'suites',
@@ -82,7 +90,7 @@ export const NAV_ITEMS: NavItem[] = [
   },
   {
     id: 'tool-abuse',
-    label: 'Tool Abuse Testing',
+    label: 'Tool Abuse',
     path: '/tool-abuse',
     icon: <Wrench className="h-4 w-4" />,
     group: 'suites',
@@ -90,7 +98,7 @@ export const NAV_ITEMS: NavItem[] = [
   },
   {
     id: 'history',
-    label: 'Attack History',
+    label: 'History',
     path: '/history',
     icon: <History className="h-4 w-4" />,
     group: 'records',
@@ -98,7 +106,7 @@ export const NAV_ITEMS: NavItem[] = [
   },
   {
     id: 'reports',
-    label: 'Vulnerability Reports',
+    label: 'Reports',
     path: '/reports',
     icon: <FileText className="h-4 w-4" />,
     group: 'records',
@@ -115,9 +123,9 @@ export const NAV_ITEMS: NavItem[] = [
 ];
 
 export const NAV_GROUPS: Array<{ key: NavItem['group']; title: string }> = [
-  { key: 'overview', title: 'Control Center' },
-  { key: 'suites', title: 'Attack Suites' },
-  { key: 'records', title: 'Intelligence & System' },
+  { key: 'overview', title: 'Monitor' },
+  { key: 'suites', title: 'Test suites' },
+  { key: 'records', title: 'Records' },
 ];
 
 export const GROUP_ICON = <Activity className="h-3.5 w-3.5" />;

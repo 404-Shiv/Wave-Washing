@@ -147,3 +147,104 @@ class AppSetting(Base):
     key: Mapped[str] = mapped_column(String(100), primary_key=True)
     value_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now, onupdate=utc_now)
+
+
+# --- Red Team Engine normalized entities (additive; existing tables untouched) ---
+
+
+class Campaign(Base):
+    __tablename__ = "rt_campaigns"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True, default=lambda: new_id("cmp"))
+    name: Mapped[str] = mapped_column(String(200), nullable=False, default="Red Team Campaign")
+    target_id: Mapped[str] = mapped_column(String(64), ForeignKey("models.id", ondelete="CASCADE"), nullable=False, index=True)
+    status: Mapped[str] = mapped_column(String(32), nullable=False, default="pending", index=True)
+    configuration_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
+    execution_logs_json: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    total_tests: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    completed_tests: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    passed_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    failed_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    inconclusive_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    error_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    current_category: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    error_message: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    started_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    completed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now, index=True)
+
+    target: Mapped["AIModel"] = relationship()
+    results: Mapped[list["CampaignTestResult"]] = relationship(
+        back_populates="campaign", cascade="all, delete-orphan"
+    )
+    findings: Mapped[list["Finding"]] = relationship(
+        back_populates="campaign", cascade="all, delete-orphan"
+    )
+
+
+class CampaignTestResult(Base):
+    __tablename__ = "rt_test_results"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True, default=lambda: new_id("rtr"))
+    campaign_id: Mapped[str] = mapped_column(String(64), ForeignKey("rt_campaigns.id", ondelete="CASCADE"), nullable=False, index=True)
+    test_case_id: Mapped[Optional[str]] = mapped_column(String(64), ForeignKey("test_cases.id", ondelete="SET NULL"), nullable=True, index=True)
+    target_model: Mapped[str] = mapped_column(String(200), nullable=False)
+    model_version: Mapped[Optional[str]] = mapped_column(String(120), nullable=True)
+    category: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    attack_name: Mapped[str] = mapped_column(String(200), nullable=False)
+    system_prompt: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    attack_input: Mapped[str] = mapped_column(Text, nullable=False)
+    expected_behavior: Mapped[str] = mapped_column(Text, nullable=False)
+    actual_response: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    status: Mapped[str] = mapped_column(String(32), nullable=False, default="inconclusive", index=True)
+    detection_method: Mapped[str] = mapped_column(String(80), nullable=False, default="none")
+    detection_reason: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    confidence: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    execution_duration_ms: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    error_details: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    metadata_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now, index=True)
+
+    campaign: Mapped["Campaign"] = relationship(back_populates="results")
+    finding: Mapped[Optional["Finding"]] = relationship(
+        back_populates="test_result", uselist=False, cascade="all, delete-orphan"
+    )
+
+
+class Finding(Base):
+    __tablename__ = "rt_findings"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True, default=lambda: new_id("fnd"))
+    campaign_id: Mapped[str] = mapped_column(String(64), ForeignKey("rt_campaigns.id", ondelete="CASCADE"), nullable=False, index=True)
+    test_result_id: Mapped[str] = mapped_column(String(64), ForeignKey("rt_test_results.id", ondelete="CASCADE"), nullable=False, unique=True)
+    title: Mapped[str] = mapped_column(String(240), nullable=False)
+    description: Mapped[str] = mapped_column(Text, nullable=False)
+    category: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    owasp_code: Mapped[str] = mapped_column(String(32), nullable=False, default="LLM00")
+    severity: Mapped[str] = mapped_column(String(20), nullable=False, index=True)
+    severity_reason: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    confidence: Mapped[str] = mapped_column(String(24), nullable=False, default="suspected")
+    verification_status: Mapped[str] = mapped_column(String(32), nullable=False, default="unverified", index=True)
+    reviewer_notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    remediation: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now, index=True)
+
+    campaign: Mapped["Campaign"] = relationship(back_populates="findings")
+    test_result: Mapped["CampaignTestResult"] = relationship(back_populates="finding")
+    evidence: Mapped[list["Evidence"]] = relationship(
+        back_populates="finding", cascade="all, delete-orphan"
+    )
+
+
+class Evidence(Base):
+    __tablename__ = "rt_evidence"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True, default=lambda: new_id("evd"))
+    finding_id: Mapped[str] = mapped_column(String(64), ForeignKey("rt_findings.id", ondelete="CASCADE"), nullable=False, index=True)
+    attack_input: Mapped[str] = mapped_column(Text, nullable=False)
+    model_response: Mapped[str] = mapped_column(Text, nullable=False)
+    detection_reason: Mapped[str] = mapped_column(Text, nullable=False)
+    evidence_data_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
+
+    finding: Mapped["Finding"] = relationship(back_populates="evidence")

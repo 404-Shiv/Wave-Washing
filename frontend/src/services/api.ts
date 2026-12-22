@@ -222,4 +222,54 @@ export const api = {
 
   getIntegrationsStatus: () =>
     request<IntegrationsStatusResponse>('/api/security/integrations/status'),
+
+  runPromptfoo: (category: string, limit = 3) =>
+    request<{ run_id: string; status: string; total: number; passed: number; failed: number }>(
+      '/api/security/promptfoo/run',
+      {
+        method: 'POST',
+        body: JSON.stringify({ category, limit }),
+      }
+    ),
+
+  registerTarget: (payload: {
+    name: string;
+    provider: 'openai_compatible' | 'custom_rest';
+    endpoint: string;
+    prompt_field?: string;
+    response_path?: string;
+    api_key_env?: string;
+    authorized_confirmation: boolean;
+  }) =>
+    request<{ id: string; name: string; provider: string; endpoint: string }>(
+      '/api/targets/register',
+      { method: 'POST', body: JSON.stringify(payload) }
+    ),
+
+  listRagDocuments: () =>
+    request<Array<{ id: string; title: string; trusted: boolean; chunk_count: number; size_bytes: number }>>(
+      '/api/rag/documents'
+    ),
+
+  uploadRagDocument: async (file: File, title: string, trusted: boolean) => {
+    const form = new FormData();
+    form.append('file', file);
+    form.append('title', title);
+    form.append('trusted', String(trusted));
+    const resp = await fetch(`${API_BASE}/api/rag/documents/upload`, { method: 'POST', body: form });
+    if (!resp.ok) {
+      let detail = `Upload failed (${resp.status})`;
+      try {
+        const d = await resp.json();
+        if (typeof d?.detail === 'string') detail = d.detail;
+      } catch {
+        // ignore
+      }
+      throw new ApiError(detail, resp.status);
+    }
+    return resp.json();
+  },
+
+  deleteRagDocument: (docId: string) =>
+    request<{ deleted: boolean }>(`/api/rag/documents/${docId}`, { method: 'DELETE' }),
 };

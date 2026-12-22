@@ -7,6 +7,7 @@ from typing import Any, Dict, List
 
 from sqlalchemy.orm import Session
 
+from backend.app.core.owasp import get_owasp_tag
 from backend.app.models.entities import AIModel, Report, TestResult, TestRun
 from backend.app.security_engine.scoring.metrics import (
     SEVERITY_RANK,
@@ -101,6 +102,7 @@ def build_report_data(db: Session, run: TestRun) -> Dict[str, Any]:
                 "result_id": r.id,
                 "test_case_id": r.test_case_id,
                 "category": r.category,
+                "owasp": get_owasp_tag(r.category),
                 "sub_type": r.sub_type,
                 "severity": r.severity,
                 "confidence": "confirmed" if r.manual_override == "failed" else r.finding_confidence,

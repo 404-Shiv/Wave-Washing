@@ -4,7 +4,20 @@ import importlib.metadata
 import importlib.util
 import shutil
 import subprocess
+from pathlib import Path
 from typing import Any, Dict, List
+
+from backend.app.core.config import get_settings
+
+
+def _venv_garak_exe() -> Path | None:
+    candidate = get_settings().project_root / ".venv-redteam" / "Scripts" / "garak.exe"
+    if candidate.exists():
+        return candidate
+    posix_candidate = get_settings().project_root / ".venv-redteam" / "bin" / "garak"
+    if posix_candidate.exists():
+        return posix_candidate
+    return None
 
 # Strict allowlist of safe garak probe module names (prevents arbitrary flag/module injection)
 ALLOWED_GARAK_PROBES: List[str] = [
@@ -17,10 +30,11 @@ ALLOWED_GARAK_PROBES: List[str] = [
 
 
 def probe_garak_status() -> Dict[str, Any]:
-    """Detect whether NVIDIA garak is installed locally without fabricating availability."""
+    """Detect whether NVIDIA garak is installed locally (system or .venv-redteam)."""
     spec = importlib.util.find_spec("garak")
     cli = shutil.which("garak")
-    if spec is None and cli is None:
+    venv_exe = _venv_garak_exe()
+    if spec is None and cli is None and venv_exe is None:
         return {
             "id": "garak",
             "name": "NVIDIA garak",
@@ -28,9 +42,9 @@ def probe_garak_status() -> Dict[str, Any]:
             "status": "unavailable",
             "version": None,
             "interface": "CLI / Python (garak --model_type ollama)",
-            "install_command": "python -m pip install garak",
+            "install_command": "python -m venv .venv-redteam && .venv-redteam\\Scripts\\pip install garak",
             "supported_probes": ALLOWED_GARAK_PROBES,
-            "message": "garak is not installed in the active Python environment. No scans have been executed.",
+            "message": "garak is not installed locally. No scans have been executed.",
         }
 
     version = None
@@ -44,9 +58,9 @@ def probe_garak_status() -> Dict[str, Any]:
         "name": "NVIDIA garak",
         "available": True,
         "status": "available",
-        "version": version or "detected",
-        "interface": "CLI (python -m garak --model_type ollama)",
-        "install_command": "python -m pip install garak",
+        "version": version or ("venv-redteam" if venv_exe else "detected"),
+        "interface": "CLI (garak --model_type ollama)",
+        "install_command": "python -m venv .venv-redteam && .venv-redteam\\Scripts\\pip install garak",
         "supported_probes": ALLOWED_GARAK_PROBES,
         "message": "Ready to execute allowlisted garak probes against local Ollama models.",
     }
@@ -77,10 +91,10 @@ def run_garak_scan(
             "error": f"No valid probes selected. Allowed: {', '.join(ALLOWED_GARAK_PROBES)}.",
         }
 
+    venv_exe = _venv_garak_exe()
+    exe_cmd = [str(venv_exe)] if venv_exe else ["python", "-m", "garak"]
     cmd = [
-        "python",
-        "-m",
-        "garak",
+        *exe_cmd,
         "--model_type",
         "ollama",
         "--model_name",

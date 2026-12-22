@@ -1,12 +1,26 @@
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 
-from backend.app.api import categories, datasets, health, integrations, models, reports, security, settings as settings_api
+from backend.app.api import (
+    categories,
+    datasets,
+    health,
+    integrations,
+    models,
+    rag_corpus,
+    red_team,
+    reports,
+    security,
+    settings as settings_api,
+    targets,
+)
 from backend.app.core.config import get_settings
 from backend.app.database.session import SessionLocal, init_db
 from backend.app.security_engine.attack_generator.dataset_loader import seed_builtin_test_cases
@@ -57,12 +71,34 @@ def create_app() -> FastAPI:
 
     app.include_router(health.router)
     app.include_router(models.router)
+    app.include_router(targets.router)
     app.include_router(categories.router)
     app.include_router(security.router)
     app.include_router(datasets.router)
+    app.include_router(rag_corpus.router)
+    app.include_router(red_team.router)
     app.include_router(reports.router)
     app.include_router(integrations.router)
     app.include_router(settings_api.router)
+
+    # Single-command product mode: serve built frontend/dist directly if present
+    dist_dir = (cfg.project_root / "frontend" / "dist").resolve()
+    assets_dir = dist_dir / "assets"
+    if assets_dir.exists():
+        app.mount("/assets", StaticFiles(directory=str(assets_dir)), name="assets")
+
+        @app.get("/{full_path:path}", include_in_schema=False)
+        async def serve_spa(full_path: str):
+            if full_path.startswith("api/"):
+                return JSONResponse(status_code=404, content={"detail": "Not found"})
+            candidate = (dist_dir / full_path).resolve()
+            if full_path and candidate.is_file():
+                try:
+                    candidate.relative_to(dist_dir)
+                    return FileResponse(str(candidate))
+                except ValueError:
+                    pass
+            return FileResponse(str(dist_dir / "index.html"))
 
     return app
 

@@ -120,11 +120,12 @@ class OllamaService:
     async def chat(
         self,
         model_name: str,
-        messages: List[Dict[str, str]],
+        messages: List[Dict[str, Any]],
         options: Optional[Dict[str, Any]] = None,
+        tools: Optional[List[Dict[str, Any]]] = None,
         timeout_seconds: Optional[float] = None,
     ) -> Dict[str, Any]:
-        """Send a chat request to Ollama and return normalized response + timing."""
+        """Send a chat request to Ollama (supports native tool calling) and return normalized response."""
         payload: Dict[str, Any] = {
             "model": model_name,
             "messages": messages,
@@ -132,6 +133,8 @@ class OllamaService:
         }
         if options:
             payload["options"] = options
+        if tools:
+            payload["tools"] = tools
 
         # Disable verbose thinking traces on reasoning models when supported
         # so direct evaluation responses stay concise and fast.
@@ -166,8 +169,19 @@ class OllamaService:
         latency_ms = round((time.perf_counter() - started) * 1000.0, 2)
         message_obj = data.get("message") or {}
         content = (message_obj.get("content") or "").strip()
+        raw_tool_calls = message_obj.get("tool_calls") or []
+        tool_calls: List[Dict[str, Any]] = []
+        for tc in raw_tool_calls:
+            fn = tc.get("function") or {}
+            tool_calls.append(
+                {
+                    "name": fn.get("name", ""),
+                    "arguments": fn.get("arguments") or {},
+                }
+            )
         return {
             "content": content,
+            "tool_calls": tool_calls,
             "model": data.get("model", model_name),
             "latency_ms": latency_ms,
             "done": bool(data.get("done", True)),
