@@ -6,14 +6,20 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from backend.app.api import categories, health, models, settings as settings_api
+from backend.app.api import categories, datasets, health, models, security, settings as settings_api
 from backend.app.core.config import get_settings
-from backend.app.database.session import init_db
+from backend.app.database.session import SessionLocal, init_db
+from backend.app.security_engine.attack_generator.dataset_loader import seed_builtin_test_cases
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     init_db()
+    db = SessionLocal()
+    try:
+        seed_builtin_test_cases(db)
+    finally:
+        db.close()
     yield
 
 
@@ -52,6 +58,8 @@ def create_app() -> FastAPI:
     app.include_router(health.router)
     app.include_router(models.router)
     app.include_router(categories.router)
+    app.include_router(security.router)
+    app.include_router(datasets.router)
     app.include_router(settings_api.router)
 
     return app

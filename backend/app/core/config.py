@@ -24,7 +24,7 @@ class Settings(BaseSettings):
     app_version: str = "0.1.0"
     app_env: str = "development"
     app_host: str = "127.0.0.1"
-    app_port: int = 8000
+    app_port: int = 8010
 
     database_path: str = "data/wave_washing.db"
     ollama_base_url: str = "http://127.0.0.1:11434"
