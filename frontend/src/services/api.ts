@@ -9,6 +9,8 @@ import type {
   ModelTestConnectionResponse,
   PlatformSettings,
   PlatformSettingsUpdate,
+  ReportDetailItem,
+  ReportSummaryItem,
   SandboxTool,
   SecurityAnalyticsResponse,
   SingleTestPayload,
@@ -203,4 +205,17 @@ export const api = {
     if (category) params.set('category', category);
     return `${API_BASE}/api/security/datasets/export?${params.toString()}`;
   },
+
+  getReports: () => request<ReportSummaryItem[]>('/api/security/reports'),
+
+  generateReport: (runId: string) =>
+    request<ReportDetailItem>(`/api/security/reports/generate/${runId}`, {
+      method: 'POST',
+    }),
+
+  getReportDetail: (reportId: string) =>
+    request<ReportDetailItem>(`/api/security/reports/${reportId}`),
+
+  exportReportUrl: (reportId: string, format: 'pdf' | 'json') =>
+    `${API_BASE}/api/security/reports/${reportId}/export?format=${format}`,
 };

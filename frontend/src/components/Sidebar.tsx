@@ -51,11 +51,6 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
                             {item.icon}
                           </span>
                           <span className="truncate">{item.label}</span>
-                          {item.phase > 4 && (
-                            <span className="ml-auto rounded border border-white/10 bg-white/[0.03] px-1.5 py-0.5 font-mono text-[9px] text-slate-500">
-                              P{item.phase}
-                            </span>
-                          )}
                         </>
                       )}
                     </NavLink>

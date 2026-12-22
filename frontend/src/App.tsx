@@ -1,10 +1,11 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { LabProvider } from './hooks/useLab';
 import { AppLayout } from './layouts/AppLayout';
+import { AttackHistoryPage } from './pages/AttackHistoryPage';
 import { CategorySuitePage } from './pages/CategorySuitePage';
 import { DashboardPage } from './pages/DashboardPage';
 import { PromptInjectionPage } from './pages/PromptInjectionPage';
-import { SectionPlaceholderPage } from './pages/SectionPlaceholderPage';
+import { ReportsPage } from './pages/ReportsPage';
 import { SecurityTestingPage } from './pages/SecurityTestingPage';
 import { SettingsPage } from './pages/SettingsPage';
 
@@ -80,36 +81,8 @@ export function App() {
                 />
               }
             />
-            <Route
-              path="/history"
-              element={
-                <SectionPlaceholderPage
-                  title="Attack History"
-                  subtitle="Search, filter, inspect evidence, and compare historical SQLite assessment runs side-by-side."
-                  phase={5}
-                  highlights={[
-                    'Search & category/severity/model/date filters',
-                    'Individual evidence & response inspector',
-                    'Run-over-run comparison view',
-                  ]}
-                />
-              }
-            />
-            <Route
-              path="/reports"
-              element={
-                <SectionPlaceholderPage
-                  title="Vulnerability Reports"
-                  subtitle="Generate and export structured JSON and professional PDF security assessment reports."
-                  phase={5}
-                  highlights={[
-                    'Confirmed vs. suspected finding breakdown',
-                    'Evidence & remediation recommendations',
-                    'PDF (ReportLab) & JSON export',
-                  ]}
-                />
-              }
-            />
+            <Route path="/history" element={<AttackHistoryPage />} />
+            <Route path="/reports" element={<ReportsPage />} />
             <Route path="/settings" element={<SettingsPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>

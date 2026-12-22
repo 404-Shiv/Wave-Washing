@@ -125,6 +125,69 @@ export interface DatasetImportResponse {
   errors: Array<{ row: number; error: string }>;
 }
 
+export interface ReportSummaryItem {
+  id: string;
+  run_id: string;
+  title: string;
+  overall_assessment: string;
+  summary: {
+    model_name?: string;
+    categories?: string[];
+    test_cases_executed?: number;
+    overall_assessment?: string;
+    security_pass_rate?: number | null;
+    attack_success_rate?: number | null;
+    confirmed_count?: number;
+    suspected_count?: number;
+    critical_count?: number;
+  };
+  created_at: string;
+}
+
+export interface ReportFindingItem {
+  result_id: string;
+  test_case_id: string | null;
+  category: string;
+  sub_type: string;
+  severity: string;
+  confidence: string;
+  input_snapshot: string;
+  expected_behavior: string;
+  actual_response: string;
+  rationale: string;
+  matched_signals: EvidenceSignal[];
+  manual_notes: string | null;
+}
+
+export interface ReportDetailItem extends ReportSummaryItem {
+  report_data: {
+    platform: string;
+    tagline: string;
+    generated_at: string;
+    run_id: string;
+    run_name: string;
+    run_status: string;
+    test_date: string;
+    target_model: {
+      id: string;
+      name: string;
+      provider: string;
+      family: string | null;
+      parameter_size: string | null;
+      quantization_level: string | null;
+      configuration: Record<string, unknown>;
+    };
+    testing_categories: string[];
+    test_cases_executed: number;
+    metrics: AssessmentMetrics;
+    overall_assessment: string;
+    category_breakdown: Array<AssessmentMetrics & { category: string }>;
+    confirmed_vulnerabilities: ReportFindingItem[];
+    suspected_vulnerabilities: ReportFindingItem[];
+    recommendations: string[];
+  };
+}
+
 export interface EvidenceSignal {
   type: string;
   match: string;
