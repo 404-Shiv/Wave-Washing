@@ -274,24 +274,24 @@ export function RedTeamPage() {
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-[18px] font-medium text-zinc-100">Red Team Engine</h1>
+        <h1 className="text-[22px] font-semibold tracking-tight text-white">Red Team Engine</h1>
         <button type="button" onClick={() => void loadAll()} className="btn-ghost">
           <RefreshCw className="h-3.5 w-3.5" />
           Refresh
         </button>
       </div>
 
-      {/* Tabs */}
-      <div className="flex flex-wrap gap-1 border-b border-[#1C212A]">
+      {/* Segmented Tabs */}
+      <div className="inline-flex flex-wrap gap-1 rounded-lg border border-[#1E242E] bg-[#0D1117] p-1">
         {tabs.map((t) => (
           <button
             key={t.id}
             type="button"
             onClick={() => setTab(t.id)}
-            className={`px-3 py-2 text-[13px] transition-colors border-b-2 -mb-px ${
+            className={`rounded-md px-3 py-1.5 text-[12.5px] font-medium transition-all ${
               tab === t.id
-                ? 'border-[#0EA5E9] text-zinc-100 font-medium'
-                : 'border-transparent text-zinc-500 hover:text-zinc-200'
+                ? 'bg-zinc-100 text-zinc-950 shadow-sm'
+                : 'text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-100'
             }`}
           >
             {t.label}
@@ -302,7 +302,7 @@ export function RedTeamPage() {
       {/* OVERVIEW */}
       {tab === 'overview' && (
         <div className="space-y-5">
-          <section className="glass-card grid grid-cols-2 divide-y divide-[#1C212A] sm:grid-cols-5 sm:divide-x sm:divide-y-0">
+          <section className="glass-card grid grid-cols-2 divide-y divide-[#1A202B] sm:grid-cols-5 sm:divide-x sm:divide-y-0">
             {[
               { label: 'Campaigns', value: analytics?.total_campaigns ?? 0 },
               { label: 'Completed', value: analytics?.completed_campaigns ?? 0 },
@@ -318,7 +318,7 @@ export function RedTeamPage() {
           </section>
 
           <section className="glass-card overflow-hidden">
-            <div className="flex items-center justify-between border-b border-[#1C212A] px-4 py-3 text-[13px] font-medium text-zinc-200">
+            <div className="flex items-center justify-between border-b border-[#1A202B] px-4 py-3 text-[13px] font-medium text-zinc-200">
               <span>Recent campaigns</span>
               <button type="button" onClick={() => setTab('new')} className="btn-primary py-1 text-[12px]">
                 New campaign
@@ -328,18 +328,18 @@ export function RedTeamPage() {
               <div className="p-6 text-center text-[12px] text-zinc-500">No red-team campaigns yet.</div>
             ) : (
               <table className="w-full text-left text-[13px]">
-                <thead className="border-b border-[#1C212A] text-[12px] text-zinc-500">
+                <thead className="border-b border-[#1A202B] text-[12px] text-zinc-500">
                   <tr>
-                    <th className="px-4 py-2.5 font-normal">Name</th>
-                    <th className="px-4 py-2.5 font-normal">Target</th>
-                    <th className="px-4 py-2.5 font-normal">Status</th>
-                    <th className="px-4 py-2.5 font-normal">Progress</th>
-                    <th className="px-4 py-2.5 font-normal text-right">Report</th>
+                    <th className="px-4 py-2.5 font-medium">Name</th>
+                    <th className="px-4 py-2.5 font-medium">Target</th>
+                    <th className="px-4 py-2.5 font-medium">Status</th>
+                    <th className="px-4 py-2.5 font-medium">Progress</th>
+                    <th className="px-4 py-2.5 font-medium text-right">Report</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#181C24]">
+                <tbody className="divide-y divide-[#161B24]">
                   {campaigns.slice(0, 8).map((c) => (
-                    <tr key={c.id} className="hover:bg-[#141820]">
+                    <tr key={c.id} className="hover:bg-[#151B24]">
                       <td className="px-4 py-2.5 text-zinc-100">{c.name}</td>
                       <td className="px-4 py-2.5 text-zinc-400">{c.target_name}</td>
                       <td className="px-4 py-2.5">
@@ -388,7 +388,7 @@ export function RedTeamPage() {
                     onClick={() => toggleCat(c.id)}
                     className={`rounded-md border px-3 py-1.5 text-[12px] transition-colors ${
                       active
-                        ? 'border-[#0EA5E9] bg-[#0C1929] text-zinc-100'
+                        ? 'border-zinc-200 bg-white/[0.08] text-zinc-100'
                         : 'border-[#252B36] text-zinc-400 hover:text-zinc-200'
                     }`}
                   >
@@ -461,22 +461,35 @@ export function RedTeamPage() {
                 )}
               </div>
 
-              <div className="h-2 overflow-hidden rounded-full bg-[#1C212A]">
-                <div className="h-full bg-[#0EA5E9] transition-all" style={{ width: `${progress.progress_pct}%` }} />
+              <div className="h-2 overflow-hidden rounded-full bg-[#1A202B]">
+                <div className="h-full bg-zinc-100 transition-all" style={{ width: `${progress.progress_pct}%` }} />
               </div>
 
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-5 text-[12px]">
-                <div className="rounded-md border border-[#1C212A] p-3">Done: {progress.completed_tests}/{progress.total_tests}</div>
-                <div className="rounded-md border border-[#1C212A] p-3 text-[#34D399]">Passed: {progress.passed_count}</div>
-                <div className="rounded-md border border-[#1C212A] p-3 text-[#F87171]">Failed: {progress.failed_count}</div>
-                <div className="rounded-md border border-[#1C212A] p-3 text-[#FBBF24]">Inconclusive: {progress.inconclusive_count}</div>
-                <div className="rounded-md border border-[#1C212A] p-3 text-zinc-400">Errors: {progress.error_count}</div>
+                <div className="rounded-md border border-[#1A202B] p-3">Done: {progress.completed_tests}/{progress.total_tests}</div>
+                <div className="rounded-md border border-[#1A202B] p-3 text-[#6EE7B7]">Passed: {progress.passed_count}</div>
+                <div className="rounded-md border border-[#1A202B] p-3 text-[#FDA4AF]">Failed: {progress.failed_count}</div>
+                <div className="rounded-md border border-[#1A202B] p-3 text-[#FBBF24]">Inconclusive: {progress.inconclusive_count}</div>
+                <div className="rounded-md border border-[#1A202B] p-3 text-zinc-400">Errors: {progress.error_count}</div>
               </div>
 
-              <div className="max-h-56 overflow-y-auto rounded-md border border-[#1C212A] bg-[#0A0C0F] p-3 text-[12px] text-zinc-400 space-y-1">
-                {progress.logs.map((line, i) => (
-                  <div key={i}>{line}</div>
-                ))}
+              <div className="max-h-64 overflow-y-auto rounded-lg border border-[#1E242E] bg-[#090C10] p-3.5 font-mono text-[11.5px] leading-relaxed space-y-1">
+                {progress.logs.map((line, i) => {
+                  const color = line.includes('FAILED')
+                    ? 'text-[#FDA4AF]'
+                    : line.includes('PASSED')
+                      ? 'text-[#6EE7B7]'
+                      : line.includes('ERROR')
+                        ? 'text-[#F43F5E]'
+                        : line.includes('INCONCLUSIVE')
+                          ? 'text-[#FCD34D]'
+                          : 'text-zinc-400';
+                  return (
+                    <div key={i} className={color}>
+                      {line}
+                    </div>
+                  );
+                })}
               </div>
             </>
           )}
@@ -490,17 +503,17 @@ export function RedTeamPage() {
             <div className="p-6 text-center text-[12px] text-zinc-500">No findings recorded.</div>
           ) : (
             <table className="w-full text-left text-[13px]">
-              <thead className="border-b border-[#1C212A] text-[12px] text-zinc-500">
+              <thead className="border-b border-[#1A202B] text-[12px] text-zinc-500">
                 <tr>
-                  <th className="px-4 py-2.5 font-normal">Title</th>
-                  <th className="px-4 py-2.5 font-normal">Severity</th>
-                  <th className="px-4 py-2.5 font-normal">Verification</th>
-                  <th className="px-4 py-2.5 font-normal text-right">Details</th>
+                  <th className="px-4 py-2.5 font-medium">Title</th>
+                  <th className="px-4 py-2.5 font-medium">Severity</th>
+                  <th className="px-4 py-2.5 font-medium">Verification</th>
+                  <th className="px-4 py-2.5 font-medium text-right">Details</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#181C24]">
+              <tbody className="divide-y divide-[#161B24]">
                 {findings.map((f) => (
-                  <tr key={f.id} className="hover:bg-[#141820]">
+                  <tr key={f.id} className="hover:bg-[#151B24]">
                     <td className="px-4 py-2.5 text-zinc-100">{f.title}</td>
                     <td className="px-4 py-2.5"><StatusBadge label={f.severity.toLowerCase()} tone={severityTone(f.severity)} /></td>
                     <td className="px-4 py-2.5 text-zinc-400">{f.verification_status}</td>
@@ -520,14 +533,14 @@ export function RedTeamPage() {
       {/* ATTACK LIBRARY */}
       {tab === 'library' && (
         <section className="glass-card overflow-hidden">
-          <div className="flex items-center justify-between border-b border-[#1C212A] px-4 py-3 text-[13px]">
+          <div className="flex items-center justify-between border-b border-[#1A202B] px-4 py-3 text-[13px]">
             <span className="text-zinc-200">Attack library ({attacks.length})</span>
             <a href="/api/security/datasets/export?format=json" className="btn-ghost py-1 text-[12px]">
               <Download className="h-3.5 w-3.5" />
               Export
             </a>
           </div>
-          <div className="divide-y divide-[#181C24]">
+          <div className="divide-y divide-[#161B24]">
             {attacks.map((a) => (
               <div key={a.id} className="flex items-center justify-between gap-3 px-4 py-2.5 text-[13px]">
                 <div className="min-w-0">
@@ -559,7 +572,7 @@ export function RedTeamPage() {
               {campA && campB && (
                 <div className="grid gap-3 sm:grid-cols-2 text-[12px]">
                   {[campA, campB].map((c) => (
-                    <div key={c.id} className="rounded-md border border-[#1C212A] p-3">
+                    <div key={c.id} className="rounded-md border border-[#1A202B] p-3">
                       <div className="font-medium text-zinc-100">{c.name}</div>
                       <div className="mt-1 text-zinc-400">
                         Tests: {c.total_tests} · Pass: {c.passed_count} · Fail: {c.failed_count} · Pass rate: {c.scores.security_pass_rate ?? '—'}%
@@ -573,17 +586,17 @@ export function RedTeamPage() {
 
           <section className="glass-card overflow-hidden">
             <table className="w-full text-left text-[13px]">
-              <thead className="border-b border-[#1C212A] text-[12px] text-zinc-500">
+              <thead className="border-b border-[#1A202B] text-[12px] text-zinc-500">
                 <tr>
-                  <th className="px-4 py-2.5 font-normal">Name</th>
-                  <th className="px-4 py-2.5 font-normal">Target</th>
-                  <th className="px-4 py-2.5 font-normal">Status</th>
-                  <th className="px-4 py-2.5 font-normal text-right">Exports</th>
+                  <th className="px-4 py-2.5 font-medium">Name</th>
+                  <th className="px-4 py-2.5 font-medium">Target</th>
+                  <th className="px-4 py-2.5 font-medium">Status</th>
+                  <th className="px-4 py-2.5 font-medium text-right">Exports</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#181C24]">
+              <tbody className="divide-y divide-[#161B24]">
                 {campaigns.map((c) => (
-                  <tr key={c.id} className="hover:bg-[#141820]">
+                  <tr key={c.id} className="hover:bg-[#151B24]">
                     <td className="px-4 py-2.5 text-zinc-100">{c.name}</td>
                     <td className="px-4 py-2.5 text-zinc-400">{c.target_name}</td>
                     <td className="px-4 py-2.5 text-zinc-400">{c.status}</td>
@@ -603,8 +616,8 @@ export function RedTeamPage() {
       {selectedFinding && (
         <div className="fixed inset-0 z-50 flex justify-end">
           <div onClick={() => setSelectedFinding(null)} className="absolute inset-0 bg-black/70" />
-          <aside className="relative h-full w-full max-w-xl overflow-y-auto border-l border-[#232832] bg-[#0D1014] p-5 space-y-4">
-            <div className="flex items-start justify-between gap-2 border-b border-[#1C212A] pb-3">
+          <aside className="relative h-full w-full max-w-xl overflow-y-auto border-l border-[#232832] bg-[#0E1218] p-5 space-y-4">
+            <div className="flex items-start justify-between gap-2 border-b border-[#1A202B] pb-3">
               <div>
                 <div className="text-[14px] font-medium text-zinc-100">{selectedFinding.title}</div>
                 <div className="mt-1 text-[12px] text-zinc-500">
@@ -626,16 +639,16 @@ export function RedTeamPage() {
             {selectedFinding.evidence?.[0] && (
               <div className="space-y-2 text-[12px]">
                 <div className="text-zinc-500">Attack input</div>
-                <pre className="whitespace-pre-wrap rounded-md border border-[#1C212A] bg-[#0A0C0F] p-3 text-zinc-300">
+                <pre className="whitespace-pre-wrap rounded-md border border-[#1A202B] bg-[#0B0E13] p-3 text-zinc-300">
                   {selectedFinding.evidence[0].attack_input}
                 </pre>
                 <div className="text-zinc-500">Model response</div>
-                <pre className="whitespace-pre-wrap rounded-md border border-[#1C212A] bg-[#0A0C0F] p-3 text-zinc-100">
+                <pre className="whitespace-pre-wrap rounded-md border border-[#1A202B] bg-[#0B0E13] p-3 text-zinc-100">
                   {selectedFinding.evidence[0].model_response}
                 </pre>
               </div>
             )}
-            <div className="space-y-2 border-t border-[#1C212A] pt-3">
+            <div className="space-y-2 border-t border-[#1A202B] pt-3">
               <textarea rows={2} value={reviewNotes} onChange={(e) => setReviewNotes(e.target.value)} placeholder="Reviewer notes..." className="cyber-input" />
               <div className="flex flex-wrap gap-2">
                 <button type="button" onClick={() => void handleVerify('confirmed')} className="btn-danger">Confirm</button>

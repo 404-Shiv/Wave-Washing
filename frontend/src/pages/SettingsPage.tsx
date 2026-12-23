@@ -32,7 +32,7 @@ export function SettingsPage() {
   const [savingSettings, setSavingSettings] = useState(false);
   const [settingsMsg, setSettingsMsg] = useState<string | null>(null);
   const [integrations, setIntegrations] = useState<IntegrationsStatusResponse | null>(null);
-  const [runningPromptfoo, setRunningPromptfoo] = useState(false);
+  const [runningEngine, setRunningEngine] = useState<string | null>(null);
   const [pfMsg, setPfMsg] = useState<string | null>(null);
   const [showTargetForm, setShowTargetForm] = useState(false);
   const [tgtName, setTgtName] = useState('');
@@ -119,7 +119,7 @@ export function SettingsPage() {
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
-        <h1 className="text-[18px] font-medium text-zinc-100">Settings</h1>
+        <h1 className="text-[22px] font-semibold tracking-tight text-white">Settings</h1>
         <button type="button" onClick={() => void refreshModels()} disabled={modelsLoading} className="btn-ghost">
           <RefreshCw className={`h-3.5 w-3.5 ${modelsLoading ? 'animate-spin' : ''}`} />
           Refresh models
@@ -128,7 +128,7 @@ export function SettingsPage() {
 
       {/* Compact models table */}
       <section className="glass-card overflow-hidden">
-        <div className="flex items-center justify-between border-b border-[#1C212A] px-4 py-3">
+        <div className="flex items-center justify-between border-b border-[#1A202B] px-4 py-3">
           <span className="text-[13px] font-medium text-zinc-200">Local models</span>
           <StatusBadge
             label={modelsState?.reachable ? 'Ollama online' : 'Ollama offline'}
@@ -139,8 +139,8 @@ export function SettingsPage() {
 
         {pingResult && (
           <div
-            className={`border-b border-[#1C212A] px-4 py-2.5 text-[12px] ${
-              pingResult.ok ? 'text-[#34D399]' : 'text-[#F87171]'
+            className={`border-b border-[#1A202B] px-4 py-2.5 text-[12px] ${
+              pingResult.ok ? 'text-[#6EE7B7]' : 'text-[#FDA4AF]'
             }`}
           >
             {pingResult.model_name}: {pingResult.ok ? `OK (${pingResult.latency_ms?.toFixed(0)} ms)` : pingResult.error}
@@ -153,17 +153,17 @@ export function SettingsPage() {
           </div>
         ) : (
           <table className="w-full text-left text-[13px]">
-            <thead className="border-b border-[#1C212A] text-[12px] text-zinc-500">
+            <thead className="border-b border-[#1A202B] text-[12px] text-zinc-500">
               <tr>
-                <th className="px-4 py-2.5 font-normal">Name</th>
-                <th className="px-4 py-2.5 font-normal">Size</th>
-                <th className="px-4 py-2.5 font-normal">Status</th>
-                <th className="px-4 py-2.5 font-normal text-right">Actions</th>
+                <th className="px-4 py-2.5 font-medium">Name</th>
+                <th className="px-4 py-2.5 font-medium">Size</th>
+                <th className="px-4 py-2.5 font-medium">Status</th>
+                <th className="px-4 py-2.5 font-medium text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#181C24]">
+            <tbody className="divide-y divide-[#161B24]">
               {models.map((m) => (
-                <tr key={m.id} className="hover:bg-[#141820]">
+                <tr key={m.id} className="hover:bg-[#151B24]">
                   <td className="px-4 py-2.5 font-medium text-zinc-100">{m.name}</td>
                   <td className="px-4 py-2.5 text-zinc-400">
                     {m.parameter_size ?? '—'} · {formatBytes(m.config?.size_bytes)}
@@ -252,37 +252,42 @@ export function SettingsPage() {
 
       {/* Integrations */}
       <section className="glass-card overflow-hidden">
-        <div className="flex items-center justify-between border-b border-[#1C212A] px-4 py-3">
+        <div className="flex items-center justify-between border-b border-[#1A202B] px-4 py-3">
           <span className="text-[13px] font-medium text-zinc-200">Integrations</span>
           {pfMsg && <span className="text-[12px] text-zinc-400">{pfMsg}</span>}
         </div>
-        <div className="divide-y divide-[#181C24]">
+        <div className="divide-y divide-[#161B24]">
           {(integrations?.integrations ?? []).map((t) => (
             <div key={t.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-[13px]">
               <span className="text-zinc-200">{t.name}</span>
               <div className="flex items-center gap-3">
-                {t.id === 'promptfoo' && t.available ? (
+                {t.available ? (
                   <button
                     type="button"
-                    disabled={runningPromptfoo}
+                    disabled={runningEngine !== null}
                     onClick={() => {
-                      setRunningPromptfoo(true);
-                      setPfMsg('Running Promptfoo...');
-                      api
-                        .runPromptfoo('prompt_injection', 2)
-                        .then((r) => setPfMsg(`Promptfoo: ${r.passed}/${r.total} passed (run ${r.run_id})`))
+                      setRunningEngine(t.id);
+                      setPfMsg(`Running ${t.name}...`);
+                      const call =
+                        t.id === 'garak'
+                          ? api.runGarak(['promptinject'])
+                          : t.id === 'pyrit'
+                            ? api.runPyrit('prompt_injection_baseline')
+                            : api.runPromptfoo('prompt_injection', 2);
+                      call
+                        .then((r) => setPfMsg(`${t.name}: ${r.passed}/${r.total} passed (run ${r.run_id})`))
                         .catch((e) => setPfMsg(e instanceof Error ? e.message : 'Failed'))
-                        .finally(() => setRunningPromptfoo(false));
+                        .finally(() => setRunningEngine(null));
                     }}
                     className="btn-primary py-1 px-2.5 text-[12px]"
                   >
-                    {runningPromptfoo ? 'Running...' : 'Run scan'}
+                    {runningEngine === t.id ? 'Running...' : 'Run scan'}
                   </button>
                 ) : (
                   <span className="text-[12px] text-zinc-500">{t.install_command}</span>
                 )}
                 <StatusBadge
-                  label={t.available ? 'available' : 'unavailable'}
+                  label={t.available ? `v${t.version ?? 'ok'}` : 'unavailable'}
                   tone={t.available ? 'green' : 'slate'}
                   dot
                 />
@@ -294,7 +299,7 @@ export function SettingsPage() {
 
       {/* External Target Connector */}
       <section className="glass-card overflow-hidden">
-        <div className="flex items-center justify-between border-b border-[#1C212A] px-4 py-3">
+        <div className="flex items-center justify-between border-b border-[#1A202B] px-4 py-3">
           <span className="text-[13px] font-medium text-zinc-200">External app targets</span>
           <button
             type="button"

@@ -145,8 +145,8 @@ export function ReportsPage() {
                     onClick={() => void handleOpenReport(rpt.id)}
                     className={`w-full rounded-md border p-3.5 text-left transition ${
                       isSelected
-                        ? 'border-[#0EA5E9]/70 bg-[#0C1929]'
-                        : 'border-[#1E232C] bg-[#0D1014] hover:border-white/20'
+                        ? 'border-zinc-200/70 bg-white/[0.08]'
+                        : 'border-[#1E232C] bg-[#0E1218] hover:border-white/20'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
@@ -209,7 +209,7 @@ export function ReportsPage() {
 
               {/* Metric Strip */}
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 text-center">
-                <div className="rounded-md border border-[#1E232C] bg-[#0D1014] p-3">
+                <div className="rounded-md border border-[#1E232C] bg-[#0E1218] p-3">
                   <div className="text-[12px] uppercase text-zinc-500">Pass Rate</div>
                   <div className="mt-1 text-[15px] font-medium text-[#86EFAC]">
                     {activeReport.report_data.metrics.security_pass_rate !== null
@@ -217,7 +217,7 @@ export function ReportsPage() {
                       : 'N/A'}
                   </div>
                 </div>
-                <div className="rounded-md border border-[#1E232C] bg-[#0D1014] p-3">
+                <div className="rounded-md border border-[#1E232C] bg-[#0E1218] p-3">
                   <div className="text-[12px] uppercase text-zinc-500">Attack Success</div>
                   <div className="mt-1 text-[15px] font-medium text-[#FCA5A5]">
                     {activeReport.report_data.metrics.attack_success_rate !== null
@@ -225,13 +225,13 @@ export function ReportsPage() {
                       : 'N/A'}
                   </div>
                 </div>
-                <div className="rounded-md border border-[#1E232C] bg-[#0D1014] p-3">
+                <div className="rounded-md border border-[#1E232C] bg-[#0E1218] p-3">
                   <div className="text-[12px] uppercase text-zinc-500">Confirmed</div>
                   <div className="mt-1 text-[15px] font-medium text-[#EF4444]">
                     {activeReport.report_data.confirmed_vulnerabilities.length}
                   </div>
                 </div>
-                <div className="rounded-md border border-[#1E232C] bg-[#0D1014] p-3">
+                <div className="rounded-md border border-[#1E232C] bg-[#0E1218] p-3">
                   <div className="text-[12px] uppercase text-zinc-500">Suspected</div>
                   <div className="mt-1 text-[15px] font-medium text-[#FBBF24]">
                     {activeReport.report_data.suspected_vulnerabilities.length}
@@ -253,7 +253,7 @@ export function ReportsPage() {
                   activeReport.report_data.confirmed_vulnerabilities.map((f) => (
                     <div
                       key={f.result_id}
-                      className="rounded-md border border-[#7F1D1D] bg-[#0D1014] p-4 text-[12px] space-y-1.5"
+                      className="rounded-md border border-[#7F1D1D] bg-[#0E1218] p-4 text-[12px] space-y-1.5"
                     >
                       <div className="flex flex-wrap items-center gap-2">
                         <StatusBadge label={f.severity} tone={severityTone(f.severity)} />

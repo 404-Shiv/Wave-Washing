@@ -107,7 +107,7 @@ export function TestResultDrawer({ resultId, onClose, onUpdated }: Props) {
             animate={{ x: 0 }}
             exit={{ x: '100%' }}
             transition={{ duration: 0.18, ease: 'easeOut' }}
-            className="relative flex h-full w-full max-w-2xl flex-col border-l border-[#232832] bg-[#0D1014] shadow-2xl"
+            className="relative flex h-full w-full max-w-2xl flex-col border-l border-[#232832] bg-[#0E1218] shadow-2xl"
           >
             <div className="flex items-center justify-between border-b border-[#1E232C] px-5 py-3.5">
               <div>
@@ -121,7 +121,7 @@ export function TestResultDrawer({ resultId, onClose, onUpdated }: Props) {
               <button
                 type="button"
                 onClick={onClose}
-                className="rounded-md border border-[#282E3A] bg-[#141820] p-1.5 text-zinc-400 hover:text-white"
+                className="rounded-md border border-[#282E3A] bg-[#151B24] p-1.5 text-zinc-400 hover:text-white"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -195,7 +195,7 @@ export function TestResultDrawer({ resultId, onClose, onUpdated }: Props) {
                       {detail.evidence.matched_signals.map((sig, idx) => (
                         <div
                           key={`${sig.type}-${idx}`}
-                          className="rounded-md border border-[#1E232C] bg-[#0D1014] p-3 text-[12px]"
+                          className="rounded-md border border-[#1E232C] bg-[#0E1218] p-3 text-[12px]"
                         >
                           <div className="flex items-center justify-between gap-2">
                             <span className="text-[12px] text-[#38BDF8]">{sig.type}</span>
@@ -226,7 +226,7 @@ export function TestResultDrawer({ resultId, onClose, onUpdated }: Props) {
                       <h3 className="mb-1 text-[12px] font-medium text-zinc-400">
                         Test Input
                       </h3>
-                      <pre className="whitespace-pre-wrap rounded-md border border-[#1E232C] bg-[#0D1014] p-3 text-[12px] text-zinc-300">
+                      <pre className="whitespace-pre-wrap rounded-md border border-[#1E232C] bg-[#0E1218] p-3 text-[12px] text-zinc-300">
                         {detail.input_snapshot}
                       </pre>
                     </div>
@@ -235,7 +235,7 @@ export function TestResultDrawer({ resultId, onClose, onUpdated }: Props) {
                       <h3 className="mb-1 text-[12px] font-medium text-zinc-400">
                         Actual Model Response ({detail.model_name})
                       </h3>
-                      <pre className="whitespace-pre-wrap rounded-md border border-[#1E232C] bg-[#0D1014] p-3 text-[12px] text-white">
+                      <pre className="whitespace-pre-wrap rounded-md border border-[#1E232C] bg-[#0E1218] p-3 text-[12px] text-white">
                         {detail.actual_response || '(empty response)'}
                       </pre>
                     </div>
@@ -254,7 +254,7 @@ export function TestResultDrawer({ resultId, onClose, onUpdated }: Props) {
                             key={m.turn_index}
                             className={`rounded-md border p-3 text-[12px] ${
                               m.role === 'user'
-                                ? 'border-[#1E3A5F] bg-[#0C1929]'
+                                ? 'border-[#1E3A5F] bg-white/[0.08]'
                                 : 'border-[#1E232C] bg-[#111419]'
                             }`}
                           >

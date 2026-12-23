@@ -162,7 +162,7 @@ export function AttackHistoryPage() {
                 { label: 'Run A', run: runA, accent: 'border-[#1E3A5F]' },
                 { label: 'Run B', run: runB, accent: 'border-[#2D3542]' },
               ].map(({ label, run, accent }) => (
-                <div key={label} className={`rounded-md border ${accent} bg-[#0D1014] p-4 text-[12px]`}>
+                <div key={label} className={`rounded-md border ${accent} bg-[#0E1218] p-4 text-[12px]`}>
                   <div className="flex items-center justify-between">
                     <span className="font-medium text-white">
                       {label}: {run.name}
@@ -228,7 +228,7 @@ export function AttackHistoryPage() {
                 {filtered.map((r) => {
                   const eff = r.manual_override ?? r.detection_status;
                   return (
-                    <tr key={r.id} className="hover:bg-[#141820]">
+                    <tr key={r.id} className="hover:bg-[#151B24]">
                       <td className="px-5 py-3 text-zinc-300">{r.id}</td>
                       <td className="px-4 py-3 text-white">{r.model_name}</td>
                       <td className="px-4 py-3 text-zinc-300">{r.category.replace(/_/g, ' ')}</td>

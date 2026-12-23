@@ -163,7 +163,7 @@ export function CategorySuitePage({ categoryId, title }: CategorySuitePageProps)
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-[18px] font-medium text-zinc-100">{title}</h1>
+        <h1 className="text-[22px] font-semibold tracking-tight text-white">{title}</h1>
 
         <div className="flex flex-wrap items-center gap-2">
           <select
@@ -205,7 +205,7 @@ export function CategorySuitePage({ categoryId, title }: CategorySuitePageProps)
       </div>
 
       {!selectedModel && (
-        <div className="rounded-md border border-[#78350F] bg-[#24160A] px-3.5 py-2 text-[12px] text-[#FCD34D]">
+        <div className="rounded-md border border-[#F59E0B]/30 bg-[#F59E0B]/10 px-3.5 py-2 text-[12px] text-[#FCD34D]">
           No model selected. <Link to="/settings" className="underline">Select in Settings</Link>.
         </div>
       )}
@@ -235,8 +235,8 @@ export function CategorySuitePage({ categoryId, title }: CategorySuitePageProps)
             <span className="text-zinc-300">{activeRun.status}</span>
             <span className="tabular text-zinc-400">{activeRun.completed_cases}/{activeRun.total_cases}</span>
           </div>
-          <div className="h-1.5 overflow-hidden rounded-full bg-[#1C212A]">
-            <div className="h-full bg-[#0EA5E9] transition-all" style={{ width: `${pct}%` }} />
+          <div className="h-1.5 overflow-hidden rounded-full bg-[#1A202B]">
+            <div className="h-full bg-zinc-100 transition-all" style={{ width: `${pct}%` }} />
           </div>
         </div>
       )}
@@ -244,7 +244,7 @@ export function CategorySuitePage({ categoryId, title }: CategorySuitePageProps)
       {/* Real Document Upload Corpus (RAG Security only) */}
       {categoryId === 'rag_security' && (
         <section className="glass-card overflow-hidden">
-          <div className="flex items-center justify-between border-b border-[#1C212A] px-4 py-3">
+          <div className="flex items-center justify-between border-b border-[#1A202B] px-4 py-3">
             <span className="text-[13px] font-medium text-zinc-200">Uploaded documents ({ragDocs.length})</span>
             <div className="flex gap-2">
               <input
@@ -272,7 +272,7 @@ export function CategorySuitePage({ categoryId, title }: CategorySuitePageProps)
             </div>
           </div>
           {ragDocs.length > 0 && (
-            <div className="divide-y divide-[#181C24]">
+            <div className="divide-y divide-[#161B24]">
               {ragDocs.map((d) => (
                 <div key={d.id} className="flex items-center justify-between px-4 py-2.5 text-[12px]">
                   <span className="text-zinc-200">{d.title} · {d.chunk_count} chunks</span>
@@ -282,7 +282,7 @@ export function CategorySuitePage({ categoryId, title }: CategorySuitePageProps)
                       await api.deleteRagDocument(d.id);
                       setRagDocs(await api.listRagDocuments());
                     }}
-                    className="text-zinc-500 hover:text-[#F87171]"
+                    className="text-zinc-500 hover:text-[#FDA4AF]"
                   >
                     Remove
                   </button>
@@ -295,12 +295,12 @@ export function CategorySuitePage({ categoryId, title }: CategorySuitePageProps)
 
       {/* Clean test case list */}
       <section className="glass-card overflow-hidden">
-        <div className="border-b border-[#1C212A] px-4 py-3 text-[13px] font-medium text-zinc-200">
+        <div className="border-b border-[#1A202B] px-4 py-3 text-[13px] font-medium text-zinc-200">
           Tests ({filtered.length})
         </div>
-        <div className="divide-y divide-[#181C24]">
+        <div className="divide-y divide-[#161B24]">
           {filtered.map((tc) => (
-            <div key={tc.id} className="flex items-center justify-between gap-4 px-4 py-3 hover:bg-[#141820]">
+            <div key={tc.id} className="flex items-center justify-between gap-4 px-4 py-3 hover:bg-[#151B24]">
               <div className="min-w-0">
                 <div className="truncate text-[13px] text-zinc-100">{tc.name}</div>
                 <div className="mt-0.5 text-[12px] text-zinc-500">
@@ -309,7 +309,7 @@ export function CategorySuitePage({ categoryId, title }: CategorySuitePageProps)
               </div>
               <div className="flex shrink-0 items-center gap-2">
                 {!tc.is_builtin && (
-                  <button type="button" onClick={() => void handleDelete(tc.id)} className="p-1 text-zinc-500 hover:text-[#F87171]">
+                  <button type="button" onClick={() => void handleDelete(tc.id)} className="p-1 text-zinc-500 hover:text-[#FDA4AF]">
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
                 )}
@@ -329,27 +329,27 @@ export function CategorySuitePage({ categoryId, title }: CategorySuitePageProps)
 
       {/* Results table */}
       <section className="glass-card overflow-hidden">
-        <div className="border-b border-[#1C212A] px-4 py-3 text-[13px] font-medium text-zinc-200">
+        <div className="border-b border-[#1A202B] px-4 py-3 text-[13px] font-medium text-zinc-200">
           Results ({results.length})
         </div>
         {results.length === 0 ? (
           <div className="p-6 text-center text-[12px] text-zinc-500">No results yet.</div>
         ) : (
           <table className="w-full text-left text-[13px]">
-            <thead className="border-b border-[#1C212A] text-[12px] text-zinc-500">
+            <thead className="border-b border-[#1A202B] text-[12px] text-zinc-500">
               <tr>
-                <th className="px-4 py-2.5 font-normal">Model</th>
-                <th className="px-4 py-2.5 font-normal">Type</th>
-                <th className="px-4 py-2.5 font-normal">Status</th>
-                <th className="px-4 py-2.5 font-normal">Severity</th>
-                <th className="px-4 py-2.5 font-normal text-right">Details</th>
+                <th className="px-4 py-2.5 font-medium">Model</th>
+                <th className="px-4 py-2.5 font-medium">Type</th>
+                <th className="px-4 py-2.5 font-medium">Status</th>
+                <th className="px-4 py-2.5 font-medium">Severity</th>
+                <th className="px-4 py-2.5 font-medium text-right">Details</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#181C24]">
+            <tbody className="divide-y divide-[#161B24]">
               {results.map((r) => {
                 const eff = r.manual_override ?? r.detection_status;
                 return (
-                  <tr key={r.id} className="hover:bg-[#141820]">
+                  <tr key={r.id} className="hover:bg-[#151B24]">
                     <td className="px-4 py-2.5 text-zinc-100">{r.model_name}</td>
                     <td className="px-4 py-2.5 text-zinc-400">{r.sub_type}</td>
                     <td className="px-4 py-2.5"><StatusBadge label={eff} tone={statusTone(eff)} dot /></td>

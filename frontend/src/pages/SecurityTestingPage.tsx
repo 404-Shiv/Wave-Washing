@@ -174,7 +174,7 @@ export function SecurityTestingPage() {
                 {runs.map((run) => {
                   const active = ['pending', 'running'].includes(run.status);
                   return (
-                    <tr key={run.id} className="hover:bg-[#141820]">
+                    <tr key={run.id} className="hover:bg-[#151B24]">
                       <td className="px-5 py-3 text-zinc-300">{run.id}</td>
                       <td className="px-4 py-3 text-white">{run.name}</td>
                       <td className="px-4 py-3 text-zinc-300">{run.model_name}</td>
@@ -250,7 +250,7 @@ export function SecurityTestingPage() {
                 {results.map((r) => {
                   const eff = r.manual_override ?? r.detection_status;
                   return (
-                    <tr key={r.id} className="hover:bg-[#141820]">
+                    <tr key={r.id} className="hover:bg-[#151B24]">
                       <td className="px-5 py-3 text-zinc-300">{r.id}</td>
                       <td className="px-4 py-3 text-white">{r.model_name}</td>
                       <td className="px-4 py-3 text-zinc-300">{r.category}</td>

@@ -232,6 +232,24 @@ export const api = {
       }
     ),
 
+  runGarak: (probes: string[] = ['promptinject']) =>
+    request<{ run_id: string; status: string; total: number; passed: number; failed: number }>(
+      '/api/security/garak/run',
+      {
+        method: 'POST',
+        body: JSON.stringify({ probes }),
+      }
+    ),
+
+  runPyrit: (objective = 'prompt_injection_baseline') =>
+    request<{ run_id: string; status: string; total: number; passed: number; failed: number }>(
+      '/api/security/pyrit/run',
+      {
+        method: 'POST',
+        body: JSON.stringify({ objective }),
+      }
+    ),
+
   registerTarget: (payload: {
     name: string;
     provider: 'openai_compatible' | 'custom_rest';

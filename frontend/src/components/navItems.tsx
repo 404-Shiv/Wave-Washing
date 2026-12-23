@@ -123,8 +123,8 @@ export const NAV_ITEMS: NavItem[] = [
 ];
 
 export const NAV_GROUPS: Array<{ key: NavItem['group']; title: string }> = [
-  { key: 'overview', title: 'Monitor' },
-  { key: 'suites', title: 'Test suites' },
+  { key: 'overview', title: 'Platform' },
+  { key: 'suites', title: 'Attack suites' },
   { key: 'records', title: 'Records' },
 ];
 
