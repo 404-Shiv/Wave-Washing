@@ -273,28 +273,40 @@ export function RedTeamPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-[22px] font-semibold tracking-tight text-white">Red Team Engine</h1>
-        <button type="button" onClick={() => void loadAll()} className="btn-ghost">
-          <RefreshCw className="h-3.5 w-3.5" />
-          Refresh
-        </button>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-[22px] font-semibold tracking-tight text-white">Assessments</h1>
+          <p className="mt-1 text-[13px] text-zinc-400">
+            Configure, execute, and verify red-team campaigns.
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <button type="button" onClick={() => void loadAll()} className="btn-ghost">
+            <RefreshCw className="h-3.5 w-3.5" />
+            Refresh
+          </button>
+          <button type="button" onClick={() => setTab('new')} className="btn-primary">
+            <Play className="h-3.5 w-3.5 fill-current" />
+            New assessment
+          </button>
+        </div>
       </div>
 
-      {/* Segmented Tabs */}
-      <div className="inline-flex flex-wrap gap-1 rounded-lg border border-[#1E242E] bg-[#0D1117] p-1">
+      {/* Underline tabs */}
+      <div className="flex gap-6 overflow-x-auto border-b border-[#1A202B]">
         {tabs.map((t) => (
           <button
             key={t.id}
             type="button"
             onClick={() => setTab(t.id)}
-            className={`rounded-md px-3 py-1.5 text-[12.5px] font-medium transition-all ${
-              tab === t.id
-                ? 'bg-zinc-100 text-zinc-950 shadow-sm'
-                : 'text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-100'
+            className={`relative shrink-0 pb-3 text-[13px] font-medium transition-colors ${
+              tab === t.id ? 'text-white' : 'text-zinc-500 hover:text-zinc-200'
             }`}
           >
             {t.label}
+            {tab === t.id && (
+              <span className="absolute inset-x-0 bottom-0 h-[2px] rounded-full bg-zinc-100" />
+            )}
           </button>
         ))}
       </div>

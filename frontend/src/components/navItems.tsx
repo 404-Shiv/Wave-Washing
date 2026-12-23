@@ -1,17 +1,11 @@
 import type { ReactNode } from 'react';
 import {
-  Activity,
-  Bot,
-  Database,
-  EyeOff,
   FileText,
   History,
-  LayoutDashboard,
-  Lock,
+  Layers,
+  LayoutGrid,
   Settings,
-  ShieldAlert,
-  Wrench,
-  Crosshair,
+  Shield,
 } from 'lucide-react';
 
 export interface NavItem {
@@ -19,113 +13,57 @@ export interface NavItem {
   label: string;
   path: string;
   icon: ReactNode;
-  group: 'overview' | 'suites' | 'records';
-  phase: number;
+  matchPaths?: string[];
 }
 
-export const NAV_ITEMS: NavItem[] = [
+export const PRIMARY_NAV_ITEMS: NavItem[] = [
   {
     id: 'dashboard',
-    label: 'Dashboard',
+    label: 'Overview',
     path: '/',
-    icon: <LayoutDashboard className="h-4 w-4" />,
-    group: 'overview',
-    phase: 5,
+    icon: <LayoutGrid className="h-[15px] w-[15px]" strokeWidth={1.75} />,
   },
   {
     id: 'red-team',
-    label: 'Red Team',
+    label: 'Assessments',
     path: '/red-team',
-    icon: <ShieldAlert className="h-4 w-4" />,
-    group: 'overview',
-    phase: 6,
+    icon: <Shield className="h-[15px] w-[15px]" strokeWidth={1.75} />,
+    matchPaths: ['/red-team', '/testing'],
   },
   {
-    id: 'security-testing',
-    label: 'Security Testing',
-    path: '/testing',
-    icon: <Crosshair className="h-4 w-4" />,
-    group: 'overview',
-    phase: 3,
-  },
-  {
-    id: 'prompt-injection',
-    label: 'Prompt Injection',
-    path: '/prompt-injection',
-    icon: <ShieldAlert className="h-4 w-4" />,
-    group: 'suites',
-    phase: 3,
-  },
-  {
-    id: 'jailbreak',
-    label: 'Jailbreak Testing',
-    path: '/jailbreak',
-    icon: <Bot className="h-4 w-4" />,
-    group: 'suites',
-    phase: 4,
-  },
-  {
-    id: 'privacy',
-    label: 'Privacy & Leakage',
-    path: '/privacy',
-    icon: <Lock className="h-4 w-4" />,
-    group: 'suites',
-    phase: 4,
-  },
-  {
-    id: 'system-prompt',
-    label: 'System Prompt',
-    path: '/system-prompt',
-    icon: <EyeOff className="h-4 w-4" />,
-    group: 'suites',
-    phase: 4,
-  },
-  {
-    id: 'rag-security',
-    label: 'RAG Security',
-    path: '/rag-security',
-    icon: <Database className="h-4 w-4" />,
-    group: 'suites',
-    phase: 4,
-  },
-  {
-    id: 'tool-abuse',
-    label: 'Tool Abuse',
-    path: '/tool-abuse',
-    icon: <Wrench className="h-4 w-4" />,
-    group: 'suites',
-    phase: 4,
+    id: 'suites',
+    label: 'Test Suites',
+    path: '/suites',
+    icon: <Layers className="h-[15px] w-[15px]" strokeWidth={1.75} />,
+    matchPaths: [
+      '/suites',
+      '/prompt-injection',
+      '/jailbreak',
+      '/privacy',
+      '/system-prompt',
+      '/rag-security',
+      '/tool-abuse',
+    ],
   },
   {
     id: 'history',
     label: 'History',
     path: '/history',
-    icon: <History className="h-4 w-4" />,
-    group: 'records',
-    phase: 5,
+    icon: <History className="h-[15px] w-[15px]" strokeWidth={1.75} />,
   },
   {
     id: 'reports',
     label: 'Reports',
     path: '/reports',
-    icon: <FileText className="h-4 w-4" />,
-    group: 'records',
-    phase: 5,
-  },
-  {
-    id: 'settings',
-    label: 'Settings',
-    path: '/settings',
-    icon: <Settings className="h-4 w-4" />,
-    group: 'records',
-    phase: 2,
+    icon: <FileText className="h-[15px] w-[15px]" strokeWidth={1.75} />,
   },
 ];
 
-export const NAV_GROUPS: Array<{ key: NavItem['group']; title: string }> = [
-  { key: 'overview', title: 'Platform' },
-  { key: 'suites', title: 'Attack suites' },
-  { key: 'records', title: 'Records' },
-];
+export const SETTINGS_NAV_ITEM: NavItem = {
+  id: 'settings',
+  label: 'Settings',
+  path: '/settings',
+  icon: <Settings className="h-[15px] w-[15px]" strokeWidth={1.75} />,
+};
 
-export const GROUP_ICON = <Activity className="h-3.5 w-3.5" />;
+export const NAV_ITEMS: NavItem[] = [...PRIMARY_NAV_ITEMS, SETTINGS_NAV_ITEM];

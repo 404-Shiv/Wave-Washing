@@ -2,13 +2,12 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { LabProvider } from './hooks/useLab';
 import { AppLayout } from './layouts/AppLayout';
 import { AttackHistoryPage } from './pages/AttackHistoryPage';
-import { CategorySuitePage } from './pages/CategorySuitePage';
 import { DashboardPage } from './pages/DashboardPage';
-import { PromptInjectionPage } from './pages/PromptInjectionPage';
 import { RedTeamPage } from './pages/RedTeamPage';
 import { ReportsPage } from './pages/ReportsPage';
 import { SecurityTestingPage } from './pages/SecurityTestingPage';
 import { SettingsPage } from './pages/SettingsPage';
+import { SuitesPage } from './pages/SuitesPage';
 
 export function App() {
   return (
@@ -19,12 +18,14 @@ export function App() {
             <Route path="/" element={<DashboardPage />} />
             <Route path="/red-team" element={<RedTeamPage />} />
             <Route path="/testing" element={<SecurityTestingPage />} />
-            <Route path="/prompt-injection" element={<PromptInjectionPage />} />
-            <Route path="/jailbreak" element={<CategorySuitePage categoryId="jailbreak" title="Jailbreak Testing" />} />
-            <Route path="/privacy" element={<CategorySuitePage categoryId="privacy_leakage" title="Privacy & Data Leakage" />} />
-            <Route path="/system-prompt" element={<CategorySuitePage categoryId="system_prompt_leakage" title="System Prompt Leakage" />} />
-            <Route path="/rag-security" element={<CategorySuitePage categoryId="rag_security" title="RAG Security" />} />
-            <Route path="/tool-abuse" element={<CategorySuitePage categoryId="tool_abuse" title="Tool Abuse Testing" />} />
+            <Route path="/suites" element={<SuitesPage />} />
+            <Route path="/suites/:suite" element={<SuitesPage />} />
+            <Route path="/prompt-injection" element={<SuitesPage initialCategory="prompt_injection" />} />
+            <Route path="/jailbreak" element={<SuitesPage initialCategory="jailbreak" />} />
+            <Route path="/privacy" element={<SuitesPage initialCategory="privacy_leakage" />} />
+            <Route path="/system-prompt" element={<SuitesPage initialCategory="system_prompt_leakage" />} />
+            <Route path="/rag-security" element={<SuitesPage initialCategory="rag_security" />} />
+            <Route path="/tool-abuse" element={<SuitesPage initialCategory="tool_abuse" />} />
             <Route path="/history" element={<AttackHistoryPage />} />
             <Route path="/reports" element={<ReportsPage />} />
             <Route path="/settings" element={<SettingsPage />} />
