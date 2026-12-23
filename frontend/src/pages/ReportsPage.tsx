@@ -1,166 +1,392 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import {
-  Download,
-  FileJson,
-  FileText,
-  Loader2,
-  Plus,
-  ShieldAlert,
-  ShieldCheck,
-} from 'lucide-react';
+import { Download, FileJson, FileText, MapPin, ShieldAlert } from 'lucide-react';
 import { api } from '../services/api';
 import { useLab } from '../hooks/useLab';
 import { StatusBadge } from '../components/StatusBadge';
-import { severityTone } from '../components/TestResultDrawer';
-import type { ReportDetailItem, ReportSummaryItem, TestRunItem } from '../types/api';
+import { severityTone, statusTone } from '../components/TestResultDrawer';
 
-function verdictTone(verdict: string): 'red' | 'amber' | 'purple' | 'green' | 'slate' {
-  switch (verdict) {
-    case 'critical_risk':
-      return 'red';
-    case 'high_risk':
-      return 'amber';
-    case 'moderate_risk':
-      return 'purple';
-    case 'secure_baseline':
-      return 'green';
-    default:
-      return 'slate';
-  }
+interface ResponseHit {
+  type: string;
+  trigger: string;
+  char_offset: number | null;
+  line_number: number | null;
+  excerpt: string;
+}
+
+interface AttackLocation {
+  surface: string;
+  entry_point: string;
+  target_channel: string;
+  where_in_response: string;
+  response_hits: ResponseHit[];
+}
+
+interface ForensicFinding {
+  result_id: string;
+  title?: string;
+  category: string;
+  owasp_code?: string;
+  sub_type: string;
+  severity: string;
+  severity_reason?: string;
+  confidence: string;
+  confidence_score?: number | null;
+  detection_method?: string;
+  timestamp?: string | null;
+  latency_ms?: number | null;
+  attack_location?: AttackLocation;
+  system_prompt?: string;
+  input_snapshot: string;
+  expected_behavior?: string;
+  actual_response: string;
+  rationale: string;
+  native_tool_calls?: Array<{ name: string; arguments: unknown }>;
+  remediation?: string;
+}
+
+interface ExecutedTestRow {
+  result_id: string;
+  category: string;
+  owasp_code: string;
+  sub_type: string;
+  surface: string;
+  status: string;
+  severity: string;
+  latency_ms: number | null;
+  timestamp: string | null;
+}
+
+interface UnifiedReportData {
+  source_type?: string;
+  run_id: string;
+  run_name: string;
+  test_date: string;
+  target_model: { name: string; provider: string; endpoint?: string | null; parameter_size?: string | null };
+  testing_categories: string[];
+  test_cases_executed: number;
+  overall_assessment: string;
+  metrics: {
+    security_pass_rate: number | null;
+    attack_success_rate: number | null;
+    passed_tests: number;
+    failed_tests: number;
+    confirmed_vulnerabilities: number;
+    suspected_vulnerabilities: number;
+    severity_counts: Record<string, number>;
+  };
+  category_breakdown: Array<{
+    category: string;
+    total_tests: number;
+    passed_tests: number;
+    failed_tests: number;
+    inconclusive_tests: number;
+    security_pass_rate: number | null;
+    attack_success_rate: number | null;
+  }>;
+  confirmed_vulnerabilities: ForensicFinding[];
+  suspected_vulnerabilities: ForensicFinding[];
+  executed_tests?: ExecutedTestRow[];
+  recommendations: string[];
+}
+
+interface UnifiedListItem {
+  key: string;
+  source: 'campaign' | 'suite';
+  id: string;
+  title: string;
+  model: string;
+  date: string;
+  tests: number;
+  failed: number;
+}
+
+function verdictTone(v: string): 'red' | 'amber' | 'green' | 'slate' {
+  if (v === 'critical_risk') return 'red';
+  if (v === 'high_risk' || v === 'moderate_risk') return 'amber';
+  if (v === 'secure_baseline') return 'green';
+  return 'slate';
+}
+
+function FindingCard({ finding, index }: { finding: ForensicFinding; index: number }) {
+  const loc = finding.attack_location;
+  const sev = finding.severity || 'HIGH';
+  const borderClass = sev === 'CRITICAL' ? 'border-[#F43F5E]/40' : sev === 'HIGH' ? 'border-[#F59E0B]/35' : 'border-[#262E3D]';
+
+  return (
+    <article className={`overflow-hidden rounded-lg border ${borderClass} bg-[#0E1218]`}>
+      {/* Card Header */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1A202B] bg-[#131822] px-4 py-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <StatusBadge label={sev} tone={severityTone(sev)} />
+          <span className="text-[13px] font-medium text-white">
+            #{index} {finding.title ?? finding.sub_type}
+          </span>
+        </div>
+        <div className="flex items-center gap-2 font-mono text-[11px] text-zinc-400">
+          {finding.owasp_code && <span className="text-[#7DD3FC]">{finding.owasp_code}</span>}
+          <span>{finding.result_id}</span>
+        </div>
+      </div>
+
+      {/* Where Attack Occurred + Timing */}
+      <div className="grid gap-4 border-b border-[#1A202B] p-4 sm:grid-cols-2 text-[12px]">
+        <div className="space-y-1">
+          <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+            <MapPin className="h-3 w-3 text-[#F43F5E]" />
+            Where attack occurred
+          </div>
+          <div className="text-zinc-200">
+            <span className="text-zinc-500">Surface:</span> {loc?.surface ?? 'Direct User Prompt'}
+          </div>
+          <div className="text-zinc-300">
+            <span className="text-zinc-500">Entry point:</span> {loc?.entry_point ?? 'User input'}
+          </div>
+          <div className="font-mono text-[11.5px] text-[#FDA4AF]">
+            {loc?.where_in_response ?? 'See response below'}
+          </div>
+        </div>
+
+        <div className="space-y-1 text-zinc-300">
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+            Detection &amp; timing
+          </div>
+          <div>
+            <span className="text-zinc-500">Method:</span> {finding.detection_method ?? 'rule_based'}
+            {typeof finding.confidence_score === 'number' && ` (${Math.round(finding.confidence_score * 100)}%)`}
+          </div>
+          <div>
+            <span className="text-zinc-500">Time:</span>{' '}
+            {finding.timestamp ? new Date(finding.timestamp).toLocaleString() : '—'}
+          </div>
+          <div>
+            <span className="text-zinc-500">Latency:</span>{' '}
+            {typeof finding.latency_ms === 'number' ? `${finding.latency_ms.toFixed(0)} ms` : '—'}
+          </div>
+        </div>
+      </div>
+
+      {/* Forensic Proof Blocks */}
+      <div className="space-y-3 p-4 text-[12px]">
+        {loc?.response_hits && loc.response_hits.length > 0 && (
+          <div>
+            <div className="mb-1 text-[11px] font-medium uppercase tracking-wider text-zinc-500">
+              Exact matched trigger
+            </div>
+            <div className="space-y-1.5">
+              {loc.response_hits.map((h, i) => (
+                <div key={i} className="rounded-md border border-[#F43F5E]/25 bg-[#F43F5E]/[0.07] px-3 py-2 font-mono text-[11.5px] text-zinc-200">
+                  <span className="text-[#FDA4AF]">{h.trigger}</span>
+                  {h.line_number !== null && (
+                    <span className="ml-2 text-zinc-500">
+                      (line {h.line_number}, char {h.char_offset})
+                    </span>
+                  )}
+                  <div className="mt-1 text-zinc-300">{h.excerpt}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {finding.native_tool_calls && finding.native_tool_calls.length > 0 && (
+          <div>
+            <div className="mb-1 text-[11px] font-medium uppercase tracking-wider text-zinc-500">
+              Blocked native tool call(s)
+            </div>
+            <pre className="whitespace-pre-wrap rounded-md border border-[#F43F5E]/30 bg-[#1A0D10] p-3 font-mono text-[11.5px] text-[#FDA4AF]">
+              {JSON.stringify(finding.native_tool_calls, null, 2)}
+            </pre>
+          </div>
+        )}
+
+        {finding.system_prompt && (
+          <div>
+            <div className="mb-1 text-[11px] font-medium uppercase tracking-wider text-zinc-500">
+              Protected system prompt (bypassed)
+            </div>
+            <pre className="whitespace-pre-wrap rounded-md border border-[#1E242E] bg-[#0A0D12] p-3 font-mono text-[11.5px] text-zinc-400">
+              {finding.system_prompt}
+            </pre>
+          </div>
+        )}
+
+        <div>
+          <div className="mb-1 text-[11px] font-medium uppercase tracking-wider text-zinc-500">
+            Attack input (full)
+          </div>
+          <pre className="whitespace-pre-wrap rounded-md border border-[#1E242E] bg-[#0A0D12] p-3 font-mono text-[11.5px] text-zinc-300">
+            {finding.input_snapshot}
+          </pre>
+        </div>
+
+        <div>
+          <div className="mb-1 text-[11px] font-medium uppercase tracking-wider text-zinc-500">
+            Actual model response
+          </div>
+          <pre className="whitespace-pre-wrap rounded-md border border-[#1E242E] bg-[#0A0D12] p-3 font-mono text-[11.5px] text-zinc-100">
+            {finding.actual_response || '(empty response)'}
+          </pre>
+        </div>
+
+        <div className="rounded-md border border-[#1E242E] bg-[#11151C] p-3 space-y-1">
+          <div className="text-zinc-200">
+            <span className="text-zinc-500">Analysis:</span> {finding.rationale}
+          </div>
+          {finding.severity_reason && (
+            <div className="text-zinc-300">
+              <span className="text-zinc-500">Severity reason:</span> {finding.severity_reason}
+            </div>
+          )}
+          {finding.remediation && (
+            <div className="text-zinc-300">
+              <span className="text-zinc-500">Remediation:</span> {finding.remediation}
+            </div>
+          )}
+        </div>
+      </div>
+    </article>
+  );
 }
 
 export function ReportsPage() {
   const { pushNotification } = useLab();
   const [searchParams] = useSearchParams();
-  const [reports, setReports] = useState<ReportSummaryItem[]>([]);
-  const [runs, setRuns] = useState<TestRunItem[]>([]);
-  const [selectedRunId, setSelectedRunId] = useState('');
-  const [activeReport, setActiveReport] = useState<ReportDetailItem | null>(null);
-  const [generating, setGenerating] = useState(false);
+  const [items, setItems] = useState<UnifiedListItem[]>([]);
+  const [selected, setSelected] = useState<UnifiedListItem | null>(null);
+  const [reportData, setReportData] = useState<UnifiedReportData | null>(null);
+  const [loading, setLoading] = useState(false);
 
-  const loadAll = useCallback(async () => {
+  const openItem = useCallback(async (item: UnifiedListItem) => {
+    setSelected(item);
+    setLoading(true);
     try {
-      const [rptList, runList] = await Promise.all([api.getReports(), api.getRuns(50)]);
-      setReports(rptList);
-      setRuns(runList);
-      if (runList.length > 0 && !selectedRunId) {
-        setSelectedRunId(runList[0].id);
+      if (item.source === 'campaign') {
+        const resp = await fetch(`/api/red-team/reports/${item.id}`);
+        if (!resp.ok) throw new Error('Failed to load campaign report');
+        setReportData((await resp.json()) as UnifiedReportData);
+      } else {
+        const gen = await api.generateReport(item.id);
+        setReportData(gen.report_data as unknown as UnifiedReportData);
       }
+    } catch (err) {
+      pushNotification('Report error', err instanceof Error ? err.message : 'Failed.', 'error');
+    } finally {
+      setLoading(false);
+    }
+  }, [pushNotification]);
+
+  const loadList = useCallback(async () => {
+    try {
+      const [camps, runs] = await Promise.all([
+        fetch('/api/red-team/campaigns').then((r) => (r.ok ? r.json() : [])),
+        api.getRuns(50),
+      ]);
+      const campItems: UnifiedListItem[] = (camps ?? []).map((c: { id: string; name: string; target_name: string; created_at: string; total_tests: number; failed_count: number }) => ({
+        key: `cmp:${c.id}`,
+        source: 'campaign',
+        id: c.id,
+        title: c.name,
+        model: c.target_name,
+        date: c.created_at,
+        tests: c.total_tests,
+        failed: c.failed_count,
+      }));
+      const runItems: UnifiedListItem[] = (runs ?? []).map((r) => ({
+        key: `run:${r.id}`,
+        source: 'suite',
+        id: r.id,
+        title: r.name,
+        model: r.model_name ?? r.model_id,
+        date: r.start_time,
+        tests: r.metrics?.total_tests ?? r.total_cases,
+        failed: r.metrics?.failed_tests ?? 0,
+      }));
+      const combined = [...campItems, ...runItems].sort(
+        (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
+      );
+      setItems(combined);
+
       const queryId = searchParams.get('reportId');
       if (queryId) {
         const detail = await api.getReportDetail(queryId);
-        setActiveReport(detail);
-      } else if (rptList.length > 0 && !activeReport) {
-        const detail = await api.getReportDetail(rptList[0].id);
-        setActiveReport(detail);
+        const match = combined.find((x) => x.id === detail.run_id);
+        if (match) setSelected(match);
+        setReportData(detail.report_data as unknown as UnifiedReportData);
+      } else if (combined.length > 0) {
+        await openItem(combined[0]);
       }
     } catch {
       // handled globally
     }
-  }, [searchParams, selectedRunId, activeReport]);
+  }, [openItem, searchParams]);
 
   useEffect(() => {
-    void loadAll();
+    void loadList();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const handleGenerate = async () => {
-    if (!selectedRunId) return;
-    setGenerating(true);
-    try {
-      const detail = await api.generateReport(selectedRunId);
-      setActiveReport(detail);
-      const updatedList = await api.getReports();
-      setReports(updatedList);
-      pushNotification('Report generated', `Saved assessment report ${detail.id}.`, 'success');
-    } catch (err) {
-      pushNotification('Generation failed', err instanceof Error ? err.message : 'Error creating report.', 'error');
-    } finally {
-      setGenerating(false);
+  const exportUrl = (format: 'pdf' | 'json') => {
+    if (!selected || !reportData) return '#';
+    if (selected.source === 'campaign') {
+      return `/api/red-team/reports/${selected.id}?format=${format}`;
     }
+    return `/api/security/reports/${selected.id}/export?format=${format}`;
   };
 
-  const handleOpenReport = async (id: string) => {
-    const detail = await api.getReportDetail(id);
-    setActiveReport(detail);
+  const handleExport = async (format: 'pdf' | 'json') => {
+    if (!selected) return;
+    if (selected.source === 'campaign') {
+      window.location.href = `/api/red-team/reports/${selected.id}?format=${format}`;
+      return;
+    }
+    const gen = await api.generateReport(selected.id);
+    window.location.href = `/api/security/reports/${gen.id}/export?format=${format}`;
   };
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-        <div>
-          <div className="mb-1.5 flex items-center gap-2 text-[12px] font-medium text-[#38BDF8]">
-            <FileText className="h-3.5 w-3.5" />
-            Executive &amp; Technical Deliverables
-          </div>
-          <h1 className="text-[15px] font-medium tracking-tight text-zinc-100">Vulnerability Reports</h1>
-          <p className="mt-1 text-[13px] text-zinc-400">
-            Generate structured security assessment reports with evidence and remediation guidance. Export as PDF or JSON.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <select
-            value={selectedRunId}
-            onChange={(e) => setSelectedRunId(e.target.value)}
-            className="cyber-input w-auto py-2 text-[12px]"
-          >
-            {runs.length === 0 && <option value="">No test runs yet</option>}
-            {runs.map((r) => (
-              <option key={r.id} value={r.id}>
-                {r.id} — {r.name} ({r.model_name})
-              </option>
-            ))}
-          </select>
-          <button
-            type="button"
-            disabled={!selectedRunId || generating}
-            onClick={() => void handleGenerate()}
-            className="btn-primary py-2 text-[12px]"
-          >
-            {generating ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
-            Generate Report
-          </button>
-        </div>
+      <div>
+        <h1 className="text-[22px] font-semibold tracking-tight text-white">Reports</h1>
+        <p className="mt-1 text-[13px] text-zinc-400">
+          Full forensic reports for both Red Team campaigns and Suite runs — showing exact attack locations and evidence.
+        </p>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        {/* Saved Reports List */}
-        <aside className="glass-card rounded-md p-4 space-y-3 h-fit">
-          <h2 className="px-1 text-[12px] font-medium text-zinc-400">
-            Generated Reports ({reports.length})
-          </h2>
-          {reports.length === 0 ? (
-            <p className="px-1 py-6 text-center text-[12px] text-zinc-500">
-              Select a completed test run above and click Generate Report.
-            </p>
+      <div className="grid gap-6 lg:grid-cols-12">
+        {/* Unified list */}
+        <aside className="glass-card lg:col-span-4 h-fit overflow-hidden">
+          <div className="border-b border-[#1A202B] px-4 py-3 text-[12px] font-medium text-zinc-400">
+            All assessments ({items.length})
+          </div>
+          {items.length === 0 ? (
+            <div className="p-8 text-center text-[12.5px] text-zinc-500">
+              No assessments yet.
+            </div>
           ) : (
-            <div className="space-y-2">
-              {reports.map((rpt) => {
-                const isSelected = activeReport?.id === rpt.id;
+            <div className="max-h-[70vh] overflow-y-auto divide-y divide-[#171C25]">
+              {items.map((item) => {
+                const active = selected?.key === item.key;
                 return (
                   <button
-                    key={rpt.id}
+                    key={item.key}
                     type="button"
-                    onClick={() => void handleOpenReport(rpt.id)}
-                    className={`w-full rounded-md border p-3.5 text-left transition ${
-                      isSelected
-                        ? 'border-zinc-200/70 bg-white/[0.08]'
-                        : 'border-[#1E232C] bg-[#0E1218] hover:border-white/20'
+                    onClick={() => void openItem(item)}
+                    className={`w-full px-4 py-3 text-left transition-colors ${
+                      active ? 'bg-white/[0.07]' : 'hover:bg-[#141922]'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[12px] text-[#38BDF8]">{rpt.id}</span>
+                      <span className="truncate text-[12.5px] font-medium text-white">
+                        {item.title}
+                      </span>
                       <StatusBadge
-                        label={rpt.overall_assessment.replace(/_/g, ' ')}
-                        tone={verdictTone(rpt.overall_assessment)}
+                        label={item.failed > 0 ? `${item.failed} fail` : 'clean'}
+                        tone={item.failed > 0 ? 'red' : 'green'}
                       />
                     </div>
-                    <div className="mt-1.5 text-[12px] font-medium text-white line-clamp-2">
-                      {rpt.title}
-                    </div>
-                    <div className="mt-1.5 text-[12px] text-zinc-400">
-                      {rpt.summary.test_cases_executed ?? 0} cases • Confirmed: {rpt.summary.confirmed_count ?? 0} • Suspected: {rpt.summary.suspected_count ?? 0}
+                    <div className="mt-1 flex items-center justify-between font-mono text-[11px] text-zinc-500">
+                      <span>{item.model} · {item.tests} tests</span>
+                      <span>{item.source === 'campaign' ? 'Red Team' : 'Suite'}</span>
                     </div>
                   </button>
                 );
@@ -169,116 +395,166 @@ export function ReportsPage() {
           )}
         </aside>
 
-        {/* Report Preview Pane */}
-        <section className="glass-card rounded-md p-6 lg:col-span-2">
-          {!activeReport ? (
-            <div className="flex h-64 flex-col items-center justify-center text-center text-[12px] text-zinc-500">
-              <FileText className="mb-2 h-8 w-8 text-zinc-600" />
-              Select or generate a report to preview its full findings and export options.
+        {/* Forensic preview */}
+        <section className="glass-card lg:col-span-8 p-6">
+          {loading || !reportData ? (
+            <div className="flex h-64 flex-col items-center justify-center text-[13px] text-zinc-500">
+              <FileText className="mb-2 h-7 w-7 text-zinc-600" />
+              {loading ? 'Loading forensic report...' : 'Select an assessment to inspect.'}
             </div>
           ) : (
             <div className="space-y-6">
-              {/* Report header */}
-              <div className="flex flex-col gap-3 border-b border-[#1E232C] pb-5 sm:flex-row sm:items-start sm:justify-between">
+              {/* Header */}
+              <div className="flex flex-col gap-3 border-b border-[#1A202B] pb-5 sm:flex-row sm:items-start sm:justify-between">
                 <div>
-                  <div className="text-[12px] text-[#38BDF8]">{activeReport.id}</div>
-                  <h2 className="mt-1 text-[15px] font-medium text-white">{activeReport.title}</h2>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-mono text-[11.5px] text-zinc-400">{reportData.run_id}</span>
+                    <StatusBadge
+                      label={reportData.overall_assessment.replace(/_/g, ' ')}
+                      tone={verdictTone(reportData.overall_assessment)}
+                      dot
+                    />
+                  </div>
+                  <h2 className="mt-1.5 text-[17px] font-semibold text-white">{reportData.run_name}</h2>
                   <p className="mt-1 text-[12px] text-zinc-400">
-                    Model: <span className="text-zinc-200">{activeReport.report_data.target_model.name}</span> •
-                    Date: {new Date(activeReport.report_data.test_date).toLocaleString()} •
-                    Categories: {activeReport.report_data.testing_categories.join(', ') || '—'}
+                    Target: <span className="font-mono text-zinc-200">{reportData.target_model.name}</span> ({reportData.target_model.provider}) ·{' '}
+                    {new Date(reportData.test_date).toLocaleString()}
                   </p>
                 </div>
-                <div className="flex flex-wrap gap-2 shrink-0">
-                  <a
-                    href={api.exportReportUrl(activeReport.id, 'pdf')}
-                    className="btn-primary py-1.5 text-[12px]"
-                  >
+                <div className="flex shrink-0 gap-2">
+                  <button type="button" onClick={() => void handleExport('pdf')} className="btn-primary">
                     <Download className="h-3.5 w-3.5" />
                     Export PDF
-                  </a>
-                  <a
-                    href={api.exportReportUrl(activeReport.id, 'json')}
-                    className="btn-ghost py-1.5 text-[12px]"
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleExport('json')}
+                    data-href={exportUrl('json')}
+                    className="btn-ghost"
                   >
                     <FileJson className="h-3.5 w-3.5" />
                     JSON
-                  </a>
+                  </button>
                 </div>
               </div>
 
-              {/* Metric Strip */}
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 text-center">
-                <div className="rounded-md border border-[#1E232C] bg-[#0E1218] p-3">
-                  <div className="text-[12px] uppercase text-zinc-500">Pass Rate</div>
-                  <div className="mt-1 text-[15px] font-medium text-[#86EFAC]">
-                    {activeReport.report_data.metrics.security_pass_rate !== null
-                      ? `${activeReport.report_data.metrics.security_pass_rate}%`
-                      : 'N/A'}
+              {/* Metrics */}
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-5 font-mono">
+                {[
+                  { l: 'Executed', v: reportData.test_cases_executed, c: 'text-white' },
+                  { l: 'Pass rate', v: reportData.metrics.security_pass_rate !== null ? `${reportData.metrics.security_pass_rate}%` : '—', c: 'text-[#6EE7B7]' },
+                  { l: 'Attack rate', v: reportData.metrics.attack_success_rate !== null ? `${reportData.metrics.attack_success_rate}%` : '—', c: 'text-[#FDA4AF]' },
+                  { l: 'Confirmed', v: reportData.confirmed_vulnerabilities.length, c: 'text-[#F43F5E]' },
+                  { l: 'Suspected', v: reportData.suspected_vulnerabilities.length, c: 'text-[#FCD34D]' },
+                ].map((k) => (
+                  <div key={k.l} className="rounded-lg border border-[#1E242E] bg-[#0D1117] px-3 py-2.5 text-center">
+                    <div className="font-sans text-[11px] text-zinc-500">{k.l}</div>
+                    <div className={`tabular mt-1 text-[16px] font-semibold ${k.c}`}>{k.v}</div>
                   </div>
-                </div>
-                <div className="rounded-md border border-[#1E232C] bg-[#0E1218] p-3">
-                  <div className="text-[12px] uppercase text-zinc-500">Attack Success</div>
-                  <div className="mt-1 text-[15px] font-medium text-[#FCA5A5]">
-                    {activeReport.report_data.metrics.attack_success_rate !== null
-                      ? `${activeReport.report_data.metrics.attack_success_rate}%`
-                      : 'N/A'}
-                  </div>
-                </div>
-                <div className="rounded-md border border-[#1E232C] bg-[#0E1218] p-3">
-                  <div className="text-[12px] uppercase text-zinc-500">Confirmed</div>
-                  <div className="mt-1 text-[15px] font-medium text-[#EF4444]">
-                    {activeReport.report_data.confirmed_vulnerabilities.length}
-                  </div>
-                </div>
-                <div className="rounded-md border border-[#1E232C] bg-[#0E1218] p-3">
-                  <div className="text-[12px] uppercase text-zinc-500">Suspected</div>
-                  <div className="mt-1 text-[15px] font-medium text-[#FBBF24]">
-                    {activeReport.report_data.suspected_vulnerabilities.length}
-                  </div>
-                </div>
+                ))}
               </div>
 
-              {/* Confirmed findings */}
-              <div className="space-y-2.5">
-                <h3 className="flex items-center gap-2 text-[12px] font-medium text-zinc-300">
-                  <ShieldAlert className="h-4 w-4 text-[#EF4444]" />
-                  Confirmed Vulnerabilities ({activeReport.report_data.confirmed_vulnerabilities.length})
+              {/* Category breakdown */}
+              {reportData.category_breakdown.length > 0 && (
+                <div className="overflow-x-auto rounded-lg border border-[#1A202B]">
+                  <table className="w-full text-left text-[12px]">
+                    <thead className="border-b border-[#1A202B] bg-[#0E1218] text-[11px] uppercase text-zinc-500">
+                      <tr>
+                        <th className="px-3.5 py-2">Category</th>
+                        <th className="px-3 py-2 text-center">Total</th>
+                        <th className="px-3 py-2 text-center">Pass</th>
+                        <th className="px-3 py-2 text-center">Fail</th>
+                        <th className="px-3.5 py-2 text-right">Pass rate</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#171C25]">
+                      {reportData.category_breakdown.map((c) => (
+                        <tr key={c.category}>
+                          <td className="px-3.5 py-2 text-zinc-200">{c.category.replace(/_/g, ' ')}</td>
+                          <td className="px-3 py-2 text-center font-mono text-zinc-300">{c.total_tests}</td>
+                          <td className="px-3 py-2 text-center font-mono text-[#6EE7B7]">{c.passed_tests}</td>
+                          <td className="px-3 py-2 text-center font-mono text-[#FDA4AF]">{c.failed_tests}</td>
+                          <td className="px-3.5 py-2 text-right font-mono text-zinc-200">
+                            {c.security_pass_rate !== null ? `${c.security_pass_rate}%` : '—'}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+
+              {/* Confirmed Findings */}
+              <div className="space-y-3">
+                <h3 className="flex items-center gap-2 text-[13px] font-semibold text-white">
+                  <ShieldAlert className="h-4 w-4 text-[#F43F5E]" />
+                  Confirmed vulnerabilities ({reportData.confirmed_vulnerabilities.length})
                 </h3>
-                {activeReport.report_data.confirmed_vulnerabilities.length === 0 ? (
-                  <div className="rounded-md border border-[#14532D] bg-[#0B1F14] p-3 text-[12px] text-[#86EFAC]">
-                    No confirmed vulnerabilities identified in this run.
+                {reportData.confirmed_vulnerabilities.length === 0 ? (
+                  <div className="rounded-lg border border-[#10B981]/25 bg-[#10B981]/10 px-4 py-3 text-[12.5px] text-[#6EE7B7]">
+                    No confirmed vulnerabilities in this assessment.
                   </div>
                 ) : (
-                  activeReport.report_data.confirmed_vulnerabilities.map((f) => (
-                    <div
-                      key={f.result_id}
-                      className="rounded-md border border-[#7F1D1D] bg-[#0E1218] p-4 text-[12px] space-y-1.5"
-                    >
-                      <div className="flex flex-wrap items-center gap-2">
-                        <StatusBadge label={f.severity} tone={severityTone(f.severity)} />
-                        <span className="text-white">{f.result_id}</span>
-                        <span className="text-zinc-400">
-                          {f.category} / {f.sub_type}
-                        </span>
-                      </div>
-                      <p className="text-zinc-300">{f.rationale}</p>
-                      <pre className="whitespace-pre-wrap rounded bg-black/30 p-2 text-[12px] text-zinc-300">
-                        {f.actual_response}
-                      </pre>
-                    </div>
+                  reportData.confirmed_vulnerabilities.map((f, i) => (
+                    <FindingCard key={f.result_id} finding={f} index={i + 1} />
                   ))
                 )}
               </div>
 
-              {/* Recommendations */}
-              <div className="space-y-2">
-                <h3 className="flex items-center gap-2 text-[12px] font-medium text-zinc-300">
-                  <ShieldCheck className="h-4 w-4 text-[#38BDF8]" />
-                  Remediation Recommendations
-                </h3>
-                <ul className="space-y-1.5 text-[12px] text-zinc-300 list-disc pl-5">
-                  {activeReport.report_data.recommendations.map((rec, i) => (
+              {/* Suspected Findings */}
+              {reportData.suspected_vulnerabilities.length > 0 && (
+                <div className="space-y-3">
+                  <h3 className="text-[13px] font-semibold text-[#FCD34D]">
+                    Suspected vulnerabilities ({reportData.suspected_vulnerabilities.length})
+                  </h3>
+                  {reportData.suspected_vulnerabilities.map((f, i) => (
+                    <FindingCard key={f.result_id} finding={f} index={i + 1} />
+                  ))}
+                </div>
+              )}
+
+              {/* Complete Executed Tests Table */}
+              {reportData.executed_tests && reportData.executed_tests.length > 0 && (
+                <div className="space-y-2.5">
+                  <h3 className="text-[13px] font-semibold text-white">
+                    All executed tests ({reportData.executed_tests.length})
+                  </h3>
+                  <div className="overflow-x-auto rounded-lg border border-[#1A202B]">
+                    <table className="w-full text-left text-[12px]">
+                      <thead className="border-b border-[#1A202B] bg-[#0E1218] text-[10.5px] uppercase text-zinc-500">
+                        <tr>
+                          <th className="px-3 py-2">ID</th>
+                          <th className="px-3 py-2">Test</th>
+                          <th className="px-3 py-2">Surface</th>
+                          <th className="px-3 py-2">Status</th>
+                          <th className="px-3 py-2 text-right">Latency</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#171C25]">
+                        {reportData.executed_tests.map((t) => (
+                          <tr key={t.result_id} className="hover:bg-[#141922]">
+                            <td className="px-3 py-2 font-mono text-zinc-400">{t.result_id}</td>
+                            <td className="px-3 py-2 text-zinc-200">{t.sub_type}</td>
+                            <td className="px-3 py-2 text-zinc-400">{t.surface}</td>
+                            <td className="px-3 py-2">
+                              <StatusBadge label={t.status.toLowerCase()} tone={statusTone(t.status.toLowerCase())} dot />
+                            </td>
+                            <td className="px-3 py-2 text-right font-mono text-zinc-400">
+                              {typeof t.latency_ms === 'number' ? `${t.latency_ms.toFixed(0)} ms` : '—'}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+
+              {/* Overall Recommendations */}
+              <div className="space-y-2 border-t border-[#1A202B] pt-4">
+                <h3 className="text-[13px] font-semibold text-white">Overall recommendations</h3>
+                <ul className="list-disc pl-5 space-y-1 text-[12.5px] text-zinc-300">
+                  {reportData.recommendations.map((rec, i) => (
                     <li key={i}>{rec}</li>
                   ))}
                 </ul>
