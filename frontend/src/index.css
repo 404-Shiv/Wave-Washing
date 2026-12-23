@@ -7,21 +7,23 @@
   body,
   #root {
     min-height: 100%;
-    background-color: #0c0f14;
-    color: #f4f4f5;
+    background-color: #0b0c0e;
+    color: #edeef0;
     font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
-    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+    font-size: 13px;
+    line-height: 1.5;
+    font-variant-numeric: tabular-nums;
   }
 
   h1,
   h2,
   h3 {
-    letter-spacing: -0.02em;
+    letter-spacing: -0.015em;
   }
 
   * {
     scrollbar-width: thin;
-    scrollbar-color: #262d3a transparent;
+    scrollbar-color: #2a2d35 transparent;
   }
   ::-webkit-scrollbar {
     width: 6px;
@@ -31,55 +33,59 @@
     background: transparent;
   }
   ::-webkit-scrollbar-thumb {
-    background: #262d3a;
-    border-radius: 9999px;
+    background: #2a2d35;
+    border-radius: 3px;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: #3a4457;
+    background: #3a3e48;
   }
 
   select option {
-    background-color: #11151c;
-    color: #f4f4f5;
+    background-color: #121418;
+    color: #edeef0;
   }
 }
 
 @layer components {
-  /* Elevated carbon panel with subtle top inner sheen */
+  .panel {
+    background: #121418;
+    border: 1px solid #22252b;
+    border-radius: 6px;
+  }
+
+  /* Keep .glass-card alias flat with no glow or inset highlight */
   .glass-card {
-    background: #11151c;
-    border: 1px solid #1f2530;
-    border-radius: 10px;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.035), 0 1px 2px rgba(0, 0, 0, 0.35);
+    background: #121418;
+    border: 1px solid #22252b;
+    border-radius: 6px;
   }
 
   .glass-card-hover {
-    transition: border-color 140ms ease, background-color 140ms ease, transform 140ms ease;
+    transition: background-color 120ms ease, border-color 120ms ease;
   }
   .glass-card-hover:hover {
-    border-color: #303949;
-    background-color: #141922;
+    border-color: #32363f;
+    background-color: #181a1f;
   }
 
   .cyber-input {
-    @apply w-full rounded-lg border border-[#242B38] bg-[#0B0E13] px-3 py-2 text-[13px] text-zinc-100 placeholder-zinc-500 outline-none transition focus:border-zinc-400 focus:ring-2 focus:ring-zinc-100/10;
+    @apply w-full rounded-md border border-[#22252B] bg-[#0B0C0E] px-3 py-1.5 text-[13px] text-[#EDEEF0] placeholder-[#6C727E] outline-none transition-colors focus:border-[#4B505C];
   }
 
-  /* High-contrast Vercel/Linear-style primary button */
   .btn-primary {
-    @apply inline-flex items-center justify-center gap-1.5 rounded-lg border border-zinc-200 bg-zinc-100 px-3.5 py-2 text-[12.5px] font-medium text-zinc-950 transition hover:bg-white active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-40;
+    @apply inline-flex items-center justify-center gap-1.5 rounded-md bg-[#EDEEF0] px-3 py-1.5 text-[13px] font-medium text-[#0B0C0E] transition-colors hover:bg-white disabled:cursor-not-allowed disabled:opacity-40;
   }
 
   .btn-purple {
-    @apply inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#2C3442] bg-[#181E29] px-3.5 py-2 text-[12.5px] font-medium text-zinc-100 transition hover:border-[#3D4759] hover:bg-[#1E2532] disabled:cursor-not-allowed disabled:opacity-40;
+    @apply inline-flex items-center justify-center gap-1.5 rounded-md border border-[#22252B] bg-[#181A1F] px-3 py-1.5 text-[13px] font-medium text-[#EDEEF0] transition-colors hover:border-[#32363F] hover:bg-[#1E2128] disabled:cursor-not-allowed disabled:opacity-40;
   }
 
   .btn-ghost {
-    @apply inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#232A36] bg-[#131821] px-3 py-2 text-[12.5px] font-medium text-zinc-300 transition hover:border-[#353F51] hover:bg-[#19202C] hover:text-white disabled:cursor-not-allowed disabled:opacity-40;
+    @apply inline-flex items-center justify-center gap-1.5 rounded-md border border-[#22252B] bg-transparent px-3 py-1.5 text-[13px] font-medium text-[#9DA3AE] transition-colors hover:border-[#32363F] hover:bg-[#181A1F] hover:text-[#EDEEF0] disabled:cursor-not-allowed disabled:opacity-40;
   }
 
   .btn-danger {
-    @apply inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#F43F5E]/35 bg-[#F43F5E]/10 px-3.5 py-2 text-[12.5px] font-medium text-[#FDA4AF] transition hover:border-[#F43F5E]/60 hover:bg-[#F43F5E]/20 hover:text-white disabled:cursor-not-allowed disabled:opacity-40;
+    @apply inline-flex items-center justify-center gap-1.5 rounded-md border border-[#E5484D]/35 bg-transparent px-3 py-1.5 text-[13px] font-medium text-[#E5484D] transition-colors hover:bg-[#E5484D]/10 disabled:cursor-not-allowed disabled:opacity-40;
   }
 
   .tabular {
@@ -88,10 +94,5 @@
 }
 
 .lab-surface {
-  background-color: #0c0f14;
-  background-image: radial-gradient(
-    ellipse 80% 45% at 50% -15%,
-    rgba(255, 255, 255, 0.045),
-    transparent
-  );
+  background-color: #0b0c0e;
 }

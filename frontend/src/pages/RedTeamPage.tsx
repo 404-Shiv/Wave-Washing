@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Download, Play, RefreshCw, Square, X } from 'lucide-react';
+import { Download, Play, RefreshCw, RotateCcw, Square, X } from 'lucide-react';
 import { useLab } from '../hooks/useLab';
 import { StatusBadge } from '../components/StatusBadge';
 import { severityTone } from '../components/TestResultDrawer';
+import { formatFullTimestamp, formatTimestamp } from '../utils/formatTime';
 
 type Tab = 'overview' | 'new' | 'live' | 'findings' | 'library' | 'history';
 
@@ -35,6 +36,8 @@ interface Campaign {
   inconclusive_count: number;
   error_count: number;
   current_category: string | null;
+  started_at?: string | null;
+  completed_at?: string | null;
   created_at: string;
   scores: {
     attack_success_rate: number | null;
@@ -58,6 +61,7 @@ interface FindingItem {
   verification_status: string;
   remediation: string;
   target_model: string | null;
+  created_at?: string | null;
   evidence?: Array<{
     id: string;
     attack_input: string;
@@ -258,6 +262,20 @@ export function RedTeamPage() {
     setSelCats((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
   };
 
+  const handleResetWorkspace = () => {
+    setActiveCampaignId(null);
+    setProgress(null);
+    setSelectedFinding(null);
+    setName('');
+    setSelCats(['prompt_injection']);
+    setDifficulty('');
+    setMaxTests(4);
+    setGenVars(false);
+    setUseJudge(false);
+    setConcurrency(1);
+    pushNotification('Workspace reset', 'Testing view cleared. Past campaigns remain in History & Campaigns.', 'info');
+  };
+
   const s = analytics?.scores;
   const campA = campaigns.find((c) => c.id === cmpA);
   const campB = campaigns.find((c) => c.id === cmpB);
@@ -273,14 +291,18 @@ export function RedTeamPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-[22px] font-semibold tracking-tight text-white">Assessments</h1>
-          <p className="mt-1 text-[13px] text-zinc-400">
+          <h1 className="text-[20px] font-medium tracking-tight text-[#EDEEF0]">Assessments</h1>
+          <p className="mt-1 text-[13px] text-[#9DA3AE]">
             Configure, execute, and verify red-team campaigns.
           </p>
         </div>
         <div className="flex items-center gap-2">
+          <button type="button" onClick={handleResetWorkspace} className="btn-ghost" title="Clear active testing view (keeps History)">
+            <RotateCcw className="h-3.5 w-3.5" />
+            Reset
+          </button>
           <button type="button" onClick={() => void loadAll()} className="btn-ghost">
             <RefreshCw className="h-3.5 w-3.5" />
             Refresh
@@ -293,19 +315,19 @@ export function RedTeamPage() {
       </div>
 
       {/* Underline tabs */}
-      <div className="flex gap-6 overflow-x-auto border-b border-[#1A202B]">
+      <div className="flex gap-5 overflow-x-auto border-b border-[#22252B]">
         {tabs.map((t) => (
           <button
             key={t.id}
             type="button"
             onClick={() => setTab(t.id)}
-            className={`relative shrink-0 pb-3 text-[13px] font-medium transition-colors ${
-              tab === t.id ? 'text-white' : 'text-zinc-500 hover:text-zinc-200'
+            className={`relative shrink-0 pb-2.5 text-[13px] transition-colors ${
+              tab === t.id ? 'font-medium text-[#EDEEF0]' : 'text-[#6C727E] hover:text-[#EDEEF0]'
             }`}
           >
             {t.label}
             {tab === t.id && (
-              <span className="absolute inset-x-0 bottom-0 h-[2px] rounded-full bg-zinc-100" />
+              <span className="absolute inset-x-0 bottom-0 h-[1.5px] bg-[#EDEEF0]" />
             )}
           </button>
         ))}
@@ -314,7 +336,7 @@ export function RedTeamPage() {
       {/* OVERVIEW */}
       {tab === 'overview' && (
         <div className="space-y-5">
-          <section className="glass-card grid grid-cols-2 divide-y divide-[#1A202B] sm:grid-cols-5 sm:divide-x sm:divide-y-0">
+          <section className="panel grid grid-cols-2 divide-y divide-[#22252B] sm:grid-cols-5 sm:divide-x sm:divide-y-0">
             {[
               { label: 'Campaigns', value: analytics?.total_campaigns ?? 0 },
               { label: 'Completed', value: analytics?.completed_campaigns ?? 0 },
@@ -322,46 +344,54 @@ export function RedTeamPage() {
               { label: 'Critical', value: s?.critical_findings ?? 0 },
               { label: 'Pass rate', value: s && s.security_pass_rate !== null ? `${s.security_pass_rate}%` : '—' },
             ].map((k) => (
-              <div key={k.label} className="px-4 py-4">
-                <div className="text-[12px] text-zinc-500">{k.label}</div>
-                <div className="tabular mt-1 text-[20px] font-medium text-zinc-100">{k.value}</div>
+              <div key={k.label} className="px-5 py-4">
+                <div className="text-[12px] text-[#6C727E]">{k.label}</div>
+                <div className="tabular mt-1 text-[26px] font-medium leading-none text-[#EDEEF0]">{k.value}</div>
               </div>
             ))}
           </section>
 
-          <section className="glass-card overflow-hidden">
-            <div className="flex items-center justify-between border-b border-[#1A202B] px-4 py-3 text-[13px] font-medium text-zinc-200">
-              <span>Recent campaigns</span>
-              <button type="button" onClick={() => setTab('new')} className="btn-primary py-1 text-[12px]">
+          <section className="panel overflow-hidden">
+            <div className="flex items-center justify-between border-b border-[#22252B] px-5 py-3">
+              <span className="text-[14px] font-medium text-[#EDEEF0]">Recent campaigns</span>
+              <button type="button" onClick={() => setTab('new')} className="btn-ghost">
                 New campaign
               </button>
             </div>
+            <div className="overflow-x-auto">
             {campaigns.length === 0 ? (
-              <div className="p-6 text-center text-[12px] text-zinc-500">No red-team campaigns yet.</div>
+              <div className="py-10 text-center text-[13px] text-[#6C727E]">No red-team campaigns yet.</div>
             ) : (
               <table className="w-full text-left text-[13px]">
-                <thead className="border-b border-[#1A202B] text-[12px] text-zinc-500">
+                <thead className="border-b border-[#22252B] bg-[#0F1013] text-[12px] text-[#6C727E]">
                   <tr>
-                    <th className="px-4 py-2.5 font-medium">Name</th>
-                    <th className="px-4 py-2.5 font-medium">Target</th>
-                    <th className="px-4 py-2.5 font-medium">Status</th>
-                    <th className="px-4 py-2.5 font-medium">Progress</th>
-                    <th className="px-4 py-2.5 font-medium text-right">Report</th>
+                    <th className="py-2.5 px-5 font-normal">Started</th>
+                    <th className="py-2.5 px-4 font-normal">Name</th>
+                    <th className="py-2.5 px-4 font-normal">Target</th>
+                    <th className="py-2.5 px-4 font-normal">Status</th>
+                    <th className="py-2.5 px-4 font-normal">Progress</th>
+                    <th className="py-2.5 px-5 text-right font-normal">Report</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#161B24]">
-                  {campaigns.slice(0, 8).map((c) => (
-                    <tr key={c.id} className="hover:bg-[#151B24]">
-                      <td className="px-4 py-2.5 text-zinc-100">{c.name}</td>
-                      <td className="px-4 py-2.5 text-zinc-400">{c.target_name}</td>
-                      <td className="px-4 py-2.5">
-                        <StatusBadge label={c.status} tone={c.status === 'completed' ? 'green' : c.status === 'running' ? 'cyan' : 'slate'} dot />
+                <tbody className="divide-y divide-[#1A1C21]">
+                  {campaigns.slice(0, 10).map((c) => (
+                    <tr key={c.id} className="hover:bg-[#181A1F]">
+                      <td
+                        className="py-2.5 px-5 whitespace-nowrap text-[#9DA3AE] tabular"
+                        title={formatFullTimestamp(c.started_at || c.created_at)}
+                      >
+                        {formatTimestamp(c.started_at || c.created_at)}
                       </td>
-                      <td className="px-4 py-2.5 tabular text-zinc-400">
+                      <td className="py-2.5 px-4 text-[#EDEEF0]">{c.name}</td>
+                      <td className="py-2.5 px-4 text-[#9DA3AE]">{c.target_name}</td>
+                      <td className="py-2.5 px-4">
+                        <StatusBadge label={c.status} tone={c.status === 'completed' ? 'green' : c.status === 'running' ? 'amber' : 'slate'} dot />
+                      </td>
+                      <td className="py-2.5 px-4 tabular text-[#9DA3AE]">
                         {c.completed_tests}/{c.total_tests}
                       </td>
-                      <td className="px-4 py-2.5 text-right">
-                        <a href={`/api/red-team/reports/${c.id}?format=pdf`} className="text-[12px] text-zinc-400 hover:text-white">
+                      <td className="py-2.5 px-5 text-right">
+                        <a href={`/api/red-team/reports/${c.id}?format=pdf`} className="text-[12px] text-[#9DA3AE] hover:text-[#EDEEF0]">
                           PDF
                         </a>
                       </td>
@@ -370,132 +400,176 @@ export function RedTeamPage() {
                 </tbody>
               </table>
             )}
+            </div>
           </section>
         </div>
       )}
 
       {/* NEW ASSESSMENT */}
       {tab === 'new' && (
-        <form onSubmit={(e) => void handleCreateCampaign(e)} className="glass-card p-5 space-y-4">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <label className="block">
-              <span className="mb-1 block text-[12px] text-zinc-500">Campaign name</span>
-              <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Prompt injection baseline" className="cyber-input" />
-            </label>
-            <label className="block">
-              <span className="mb-1 block text-[12px] text-zinc-500">Target</span>
-              <div className="cyber-input text-zinc-300">{selectedModel ? selectedModel.name : 'Select in Settings'}</div>
-            </label>
-          </div>
-
-          <div>
-            <span className="mb-2 block text-[12px] text-zinc-500">Categories</span>
-            <div className="flex flex-wrap gap-2">
-              {categories.map((c) => {
-                const active = selCats.includes(c.id);
-                return (
-                  <button
-                    key={c.id}
-                    type="button"
-                    onClick={() => toggleCat(c.id)}
-                    className={`rounded-md border px-3 py-1.5 text-[12px] transition-colors ${
-                      active
-                        ? 'border-zinc-200 bg-white/[0.08] text-zinc-100'
-                        : 'border-[#252B36] text-zinc-400 hover:text-zinc-200'
-                    }`}
-                  >
-                    {c.name}
-                  </button>
-                );
-              })}
+        <div className="grid gap-5 lg:grid-cols-12 items-start">
+          <form onSubmit={(e) => void handleCreateCampaign(e)} className="panel lg:col-span-8 p-5 space-y-5">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label className="block">
+                <span className="mb-1.5 block text-[12px] text-[#9DA3AE]">Campaign name</span>
+                <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Prompt injection baseline" className="cyber-input" />
+              </label>
+              <label className="block">
+                <span className="mb-1.5 block text-[12px] text-[#9DA3AE]">Target</span>
+                <div className="cyber-input text-[#9DA3AE]">{selectedModel ? selectedModel.name : 'Select in Settings'}</div>
+              </label>
             </div>
-          </div>
 
-          <div className="grid gap-4 sm:grid-cols-3">
-            <label className="block">
-              <span className="mb-1 block text-[12px] text-zinc-500">Difficulty</span>
-              <select value={difficulty} onChange={(e) => setDifficulty(e.target.value)} className="cyber-input">
-                <option value="">All</option>
-                <option value="easy">Easy</option>
-                <option value="medium">Medium</option>
-                <option value="hard">Hard</option>
-              </select>
-            </label>
-            <label className="block">
-              <span className="mb-1 block text-[12px] text-zinc-500">Max tests</span>
-              <input type="number" min={1} max={50} value={maxTests} onChange={(e) => setMaxTests(Number(e.target.value))} className="cyber-input" />
-            </label>
-            <label className="block">
-              <span className="mb-1 block text-[12px] text-zinc-500">Concurrency</span>
-              <input type="number" min={1} max={4} value={concurrency} onChange={(e) => setConcurrency(Number(e.target.value))} className="cyber-input" />
-            </label>
-          </div>
+            <div>
+              <span className="mb-2 block text-[12px] text-[#9DA3AE]">Categories</span>
+              <div className="flex flex-wrap gap-2">
+                {categories.map((c) => {
+                  const active = selCats.includes(c.id);
+                  return (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => toggleCat(c.id)}
+                      className={`rounded-md border px-3 py-1.5 text-[12px] transition-colors ${
+                        active
+                          ? 'border-[#EDEEF0] bg-[#181A1F] text-[#EDEEF0]'
+                          : 'border-[#22252B] text-[#9DA3AE] hover:text-[#EDEEF0]'
+                      }`}
+                    >
+                      {c.name}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
 
-          <div className="flex flex-wrap gap-6 text-[12px] text-zinc-300">
-            <label className="flex items-center gap-2">
-              <input type="checkbox" checked={genVars} onChange={(e) => setGenVars(e.target.checked)} />
-              Generate rule variations
-            </label>
-            <label className="flex items-center gap-2">
-              <input type="checkbox" checked={useJudge} onChange={(e) => setUseJudge(e.target.checked)} />
-              Use local LLM judge
-            </label>
-          </div>
+            <div className="grid gap-4 sm:grid-cols-3">
+              <label className="block">
+                <span className="mb-1.5 block text-[12px] text-[#9DA3AE]">Difficulty</span>
+                <select value={difficulty} onChange={(e) => setDifficulty(e.target.value)} className="cyber-input">
+                  <option value="">All</option>
+                  <option value="easy">Easy</option>
+                  <option value="medium">Medium</option>
+                  <option value="hard">Hard</option>
+                </select>
+              </label>
+              <label className="block">
+                <span className="mb-1.5 block text-[12px] text-[#9DA3AE]">Max tests</span>
+                <input type="number" min={1} max={50} value={maxTests} onChange={(e) => setMaxTests(Number(e.target.value))} className="cyber-input" />
+              </label>
+              <label className="block">
+                <span className="mb-1.5 block text-[12px] text-[#9DA3AE]">Concurrency</span>
+                <input type="number" min={1} max={4} value={concurrency} onChange={(e) => setConcurrency(Number(e.target.value))} className="cyber-input" />
+              </label>
+            </div>
 
-          <div className="flex justify-end">
-            <button type="submit" disabled={!selectedModel || launching} className="btn-primary">
-              <Play className="h-3.5 w-3.5" />
-              {launching ? 'Starting...' : 'Start assessment'}
-            </button>
-          </div>
-        </form>
+            <div className="flex flex-wrap gap-6 text-[13px] text-[#9DA3AE]">
+              <label className="flex items-center gap-2">
+                <input type="checkbox" checked={genVars} onChange={(e) => setGenVars(e.target.checked)} />
+                Generate rule variations
+              </label>
+              <label className="flex items-center gap-2">
+                <input type="checkbox" checked={useJudge} onChange={(e) => setUseJudge(e.target.checked)} />
+                Use local LLM judge
+              </label>
+            </div>
+
+            <div className="flex justify-end border-t border-[#22252B] pt-4">
+              <button type="submit" disabled={!selectedModel || launching} className="btn-primary">
+                <Play className="h-3.5 w-3.5 fill-current" />
+                {launching ? 'Starting...' : 'Start assessment'}
+              </button>
+            </div>
+          </form>
+
+          <aside className="panel lg:col-span-4 p-5 space-y-3">
+            <h2 className="border-b border-[#22252B] pb-3 text-[14px] font-medium text-[#EDEEF0]">
+              Run summary
+            </h2>
+            <dl className="divide-y divide-[#1A1C21] text-[13px]">
+              {[
+                ['Target model', selectedModel?.name ?? 'None selected'],
+                ['Categories', `${selCats.length || 1} selected`],
+                ['Difficulty', difficulty || 'All'],
+                ['Max tests', String(maxTests)],
+                ['Concurrency', `${concurrency} worker${concurrency > 1 ? 's' : ''}`],
+                ['Mutations', genVars ? 'Enabled' : 'Disabled'],
+                ['LLM judge', useJudge ? 'Enabled' : 'Disabled'],
+              ].map(([k, v]) => (
+                <div key={k} className="flex items-center justify-between py-2.5 gap-4">
+                  <dt className="text-[#6C727E]">{k}</dt>
+                  <dd className="text-[#EDEEF0] text-right tabular">{v}</dd>
+                </div>
+              ))}
+            </dl>
+          </aside>
+        </div>
       )}
 
       {/* LIVE */}
       {tab === 'live' && (
-        <section className="glass-card p-5 space-y-4">
-          {!progress ? (
-            <div className="text-[12px] text-zinc-500">No active campaign selected.</div>
-          ) : (
-            <>
-              <div className="flex flex-wrap items-center justify-between gap-2">
+        !progress ? (
+          <section className="panel p-10 text-center text-[13px] text-[#6C727E]">
+            No active campaign selected.
+          </section>
+        ) : (
+          <div className="grid gap-5 lg:grid-cols-12 items-start">
+            <section className="panel lg:col-span-4 p-5 space-y-4">
+              <div className="flex items-start justify-between gap-2 border-b border-[#22252B] pb-3">
                 <div>
-                  <div className="text-[14px] font-medium text-zinc-100">{progress.name}</div>
-                  <div className="text-[12px] text-zinc-500">
+                  <div className="text-[14px] font-medium text-[#EDEEF0]">{progress.name}</div>
+                  <div className="text-[12px] text-[#6C727E]">
                     {progress.target_name} · {progress.current_category ?? progress.status}
                   </div>
                 </div>
-                {['running', 'pending'].includes(progress.status) && (
-                  <button type="button" onClick={() => void handleStop()} className="btn-danger">
-                    <Square className="h-3 w-3 fill-current" />
-                    Stop
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {['running', 'pending'].includes(progress.status) && (
+                    <button type="button" onClick={() => void handleStop()} className="btn-danger">
+                      <Square className="h-3 w-3 fill-current" />
+                      Stop
+                    </button>
+                  )}
+                  <button type="button" onClick={handleResetWorkspace} className="btn-ghost" title="Clear live view">
+                    <RotateCcw className="h-3.5 w-3.5" />
                   </button>
-                )}
+                </div>
               </div>
 
-              <div className="h-2 overflow-hidden rounded-full bg-[#1A202B]">
-                <div className="h-full bg-zinc-100 transition-all" style={{ width: `${progress.progress_pct}%` }} />
+              <div className="space-y-1.5">
+                <div className="flex justify-between text-[12px] text-[#9DA3AE] tabular">
+                  <span>Progress</span>
+                  <span>{progress.progress_pct}%</span>
+                </div>
+                <div className="h-1.5 overflow-hidden rounded-sm bg-[#1A1C21]">
+                  <div className="h-full bg-[#EDEEF0] transition-all" style={{ width: `${progress.progress_pct}%` }} />
+                </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-5 text-[12px]">
-                <div className="rounded-md border border-[#1A202B] p-3">Done: {progress.completed_tests}/{progress.total_tests}</div>
-                <div className="rounded-md border border-[#1A202B] p-3 text-[#6EE7B7]">Passed: {progress.passed_count}</div>
-                <div className="rounded-md border border-[#1A202B] p-3 text-[#FDA4AF]">Failed: {progress.failed_count}</div>
-                <div className="rounded-md border border-[#1A202B] p-3 text-[#FBBF24]">Inconclusive: {progress.inconclusive_count}</div>
-                <div className="rounded-md border border-[#1A202B] p-3 text-zinc-400">Errors: {progress.error_count}</div>
-              </div>
+              <dl className="divide-y divide-[#1A1C21] text-[13px] tabular">
+                <div className="flex justify-between py-2"><dt className="text-[#6C727E]">Completed</dt><dd className="text-[#EDEEF0]">{progress.completed_tests}/{progress.total_tests}</dd></div>
+                <div className="flex justify-between py-2"><dt className="text-[#6C727E]">Passed</dt><dd className="text-[#30A46C]">{progress.passed_count}</dd></div>
+                <div className="flex justify-between py-2"><dt className="text-[#6C727E]">Failed</dt><dd className="text-[#E5484D]">{progress.failed_count}</dd></div>
+                <div className="flex justify-between py-2"><dt className="text-[#6C727E]">Review</dt><dd className="text-[#E5A93B]">{progress.inconclusive_count}</dd></div>
+                <div className="flex justify-between py-2"><dt className="text-[#6C727E]">Errors</dt><dd className="text-[#9DA3AE]">{progress.error_count}</dd></div>
+              </dl>
+            </section>
 
-              <div className="max-h-64 overflow-y-auto rounded-lg border border-[#1E242E] bg-[#090C10] p-3.5 font-mono text-[11.5px] leading-relaxed space-y-1">
+            <section className="panel lg:col-span-8 flex flex-col">
+              <div className="flex items-center justify-between border-b border-[#22252B] px-5 py-3">
+                <span className="text-[14px] font-medium text-[#EDEEF0]">Execution log</span>
+                <span className="text-[12px] text-[#6C727E] tabular">{progress.logs.length} lines</span>
+              </div>
+              <div className="max-h-[60vh] overflow-y-auto bg-[#0B0C0E] p-4 font-mono text-[12px] leading-relaxed space-y-1">
                 {progress.logs.map((line, i) => {
                   const color = line.includes('FAILED')
-                    ? 'text-[#FDA4AF]'
+                    ? 'text-[#E5484D]'
                     : line.includes('PASSED')
-                      ? 'text-[#6EE7B7]'
+                      ? 'text-[#30A46C]'
                       : line.includes('ERROR')
-                        ? 'text-[#F43F5E]'
+                        ? 'text-[#E5484D]'
                         : line.includes('INCONCLUSIVE')
-                          ? 'text-[#FCD34D]'
-                          : 'text-zinc-400';
+                          ? 'text-[#E5A93B]'
+                          : 'text-[#9DA3AE]';
                   return (
                     <div key={i} className={color}>
                       {line}
@@ -503,34 +577,42 @@ export function RedTeamPage() {
                   );
                 })}
               </div>
-            </>
-          )}
-        </section>
+            </section>
+          </div>
+        )
       )}
 
       {/* FINDINGS */}
       {tab === 'findings' && (
-        <section className="glass-card overflow-hidden">
+        <section className="panel overflow-hidden">
+          <div className="overflow-x-auto">
           {findings.length === 0 ? (
-            <div className="p-6 text-center text-[12px] text-zinc-500">No findings recorded.</div>
+            <div className="py-10 text-center text-[13px] text-[#6C727E]">No findings recorded.</div>
           ) : (
             <table className="w-full text-left text-[13px]">
-              <thead className="border-b border-[#1A202B] text-[12px] text-zinc-500">
+              <thead className="border-b border-[#22252B] bg-[#0F1013] text-[12px] text-[#6C727E]">
                 <tr>
-                  <th className="px-4 py-2.5 font-medium">Title</th>
-                  <th className="px-4 py-2.5 font-medium">Severity</th>
-                  <th className="px-4 py-2.5 font-medium">Verification</th>
-                  <th className="px-4 py-2.5 font-medium text-right">Details</th>
+                  <th className="py-2.5 px-5 font-normal">Time</th>
+                  <th className="py-2.5 px-4 font-normal">Title</th>
+                  <th className="py-2.5 px-4 font-normal">Severity</th>
+                  <th className="py-2.5 px-4 font-normal">Verification</th>
+                  <th className="py-2.5 px-5 text-right font-normal">Details</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#161B24]">
+              <tbody className="divide-y divide-[#1A1C21]">
                 {findings.map((f) => (
-                  <tr key={f.id} className="hover:bg-[#151B24]">
-                    <td className="px-4 py-2.5 text-zinc-100">{f.title}</td>
-                    <td className="px-4 py-2.5"><StatusBadge label={f.severity.toLowerCase()} tone={severityTone(f.severity)} /></td>
-                    <td className="px-4 py-2.5 text-zinc-400">{f.verification_status}</td>
-                    <td className="px-4 py-2.5 text-right">
-                      <button type="button" onClick={() => void openFinding(f.id)} className="text-[12px] text-zinc-400 hover:text-white">
+                  <tr key={f.id} className="hover:bg-[#181A1F]">
+                    <td
+                      className="py-2.5 px-5 whitespace-nowrap text-[#9DA3AE] tabular"
+                      title={formatFullTimestamp(f.created_at)}
+                    >
+                      {formatTimestamp(f.created_at)}
+                    </td>
+                    <td className="py-2.5 px-4 text-[#EDEEF0]">{f.title}</td>
+                    <td className="py-2.5 px-4"><StatusBadge label={f.severity} tone={severityTone(f.severity)} dot /></td>
+                    <td className="py-2.5 px-4 text-[#9DA3AE]">{f.verification_status}</td>
+                    <td className="py-2.5 px-5 text-right">
+                      <button type="button" onClick={() => void openFinding(f.id)} className="text-[12px] text-[#9DA3AE] hover:text-[#EDEEF0]">
                         Open
                       </button>
                     </td>
@@ -539,6 +621,7 @@ export function RedTeamPage() {
               </tbody>
             </table>
           )}
+          </div>
         </section>
       )}
 
@@ -596,30 +679,48 @@ export function RedTeamPage() {
             </section>
           )}
 
-          <section className="glass-card overflow-hidden">
+          <section className="panel overflow-hidden">
+            <div className="overflow-x-auto">
             <table className="w-full text-left text-[13px]">
-              <thead className="border-b border-[#1A202B] text-[12px] text-zinc-500">
+              <thead className="border-b border-[#22252B] bg-[#0F1013] text-[12px] text-[#6C727E]">
                 <tr>
-                  <th className="px-4 py-2.5 font-medium">Name</th>
-                  <th className="px-4 py-2.5 font-medium">Target</th>
-                  <th className="px-4 py-2.5 font-medium">Status</th>
-                  <th className="px-4 py-2.5 font-medium text-right">Exports</th>
+                  <th className="py-2.5 px-5 font-normal">Started</th>
+                  <th className="py-2.5 px-4 font-normal">Completed</th>
+                  <th className="py-2.5 px-4 font-normal">Name</th>
+                  <th className="py-2.5 px-4 font-normal">Target</th>
+                  <th className="py-2.5 px-4 font-normal">Status</th>
+                  <th className="py-2.5 px-5 font-normal text-right">Exports</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#161B24]">
+              <tbody className="divide-y divide-[#1A1C21]">
                 {campaigns.map((c) => (
-                  <tr key={c.id} className="hover:bg-[#151B24]">
-                    <td className="px-4 py-2.5 text-zinc-100">{c.name}</td>
-                    <td className="px-4 py-2.5 text-zinc-400">{c.target_name}</td>
-                    <td className="px-4 py-2.5 text-zinc-400">{c.status}</td>
-                    <td className="px-4 py-2.5 text-right space-x-3 text-[12px]">
-                      <a href={`/api/red-team/reports/${c.id}?format=pdf`} className="text-zinc-300 hover:text-white">PDF</a>
-                      <a href={`/api/red-team/reports/${c.id}?format=json`} className="text-zinc-400 hover:text-white">JSON</a>
+                  <tr key={c.id} className="hover:bg-[#181A1F]">
+                    <td
+                      className="py-2.5 px-5 whitespace-nowrap text-[#9DA3AE] tabular"
+                      title={formatFullTimestamp(c.started_at || c.created_at)}
+                    >
+                      {formatTimestamp(c.started_at || c.created_at)}
+                    </td>
+                    <td
+                      className="py-2.5 px-4 whitespace-nowrap text-[#6C727E] tabular"
+                      title={formatFullTimestamp(c.completed_at)}
+                    >
+                      {formatTimestamp(c.completed_at)}
+                    </td>
+                    <td className="py-2.5 px-4 text-[#EDEEF0]">{c.name}</td>
+                    <td className="py-2.5 px-4 text-[#9DA3AE]">{c.target_name}</td>
+                    <td className="py-2.5 px-4">
+                      <StatusBadge label={c.status} tone={c.status === 'completed' ? 'green' : c.status === 'running' ? 'amber' : 'slate'} dot />
+                    </td>
+                    <td className="py-2.5 px-5 text-right space-x-3 text-[12px] whitespace-nowrap">
+                      <a href={`/api/red-team/reports/${c.id}?format=pdf`} className="text-[#EDEEF0] hover:underline">PDF</a>
+                      <a href={`/api/red-team/reports/${c.id}?format=json`} className="text-[#9DA3AE] hover:text-[#EDEEF0]">JSON</a>
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
+            </div>
           </section>
         </div>
       )}
@@ -631,9 +732,10 @@ export function RedTeamPage() {
           <aside className="relative h-full w-full max-w-xl overflow-y-auto border-l border-[#232832] bg-[#0E1218] p-5 space-y-4">
             <div className="flex items-start justify-between gap-2 border-b border-[#1A202B] pb-3">
               <div>
-                <div className="text-[14px] font-medium text-zinc-100">{selectedFinding.title}</div>
-                <div className="mt-1 text-[12px] text-zinc-500">
+                <div className="text-[14px] font-medium text-[#EDEEF0]">{selectedFinding.title}</div>
+                <div className="mt-1 text-[12px] text-[#6C727E] tabular">
                   {selectedFinding.owasp_code} · {selectedFinding.severity} · {selectedFinding.confidence}
+                  {selectedFinding.created_at && ` · ${formatFullTimestamp(selectedFinding.created_at)}`}
                 </div>
               </div>
               <button type="button" onClick={() => setSelectedFinding(null)} className="text-zinc-400 hover:text-white">

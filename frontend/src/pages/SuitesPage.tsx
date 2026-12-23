@@ -2,12 +2,12 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { CategorySuitePage } from './CategorySuitePage';
 
 const SUITE_TABS = [
-  { id: 'prompt_injection', slug: 'prompt-injection', label: 'Prompt Injection' },
+  { id: 'prompt_injection', slug: 'prompt-injection', label: 'Prompt injection' },
   { id: 'jailbreak', slug: 'jailbreak', label: 'Jailbreak' },
-  { id: 'privacy_leakage', slug: 'privacy', label: 'Privacy & Leakage' },
-  { id: 'system_prompt_leakage', slug: 'system-prompt', label: 'System Prompt' },
-  { id: 'rag_security', slug: 'rag-security', label: 'RAG Security' },
-  { id: 'tool_abuse', slug: 'tool-abuse', label: 'Tool Abuse' },
+  { id: 'privacy_leakage', slug: 'privacy', label: 'Privacy' },
+  { id: 'system_prompt_leakage', slug: 'system-prompt', label: 'System prompt' },
+  { id: 'rag_security', slug: 'rag-security', label: 'RAG security' },
+  { id: 'tool_abuse', slug: 'tool-abuse', label: 'Tool abuse' },
 ];
 
 export function SuitesPage({ initialCategory }: { initialCategory?: string }) {
@@ -18,7 +18,7 @@ export function SuitesPage({ initialCategory }: { initialCategory?: string }) {
 
   return (
     <div className="space-y-6">
-      <div className="border-b border-[#1A202B]">
+      <div className="border-b border-[#22252B]">
         <div className="flex gap-5 overflow-x-auto">
           {SUITE_TABS.map((tab) => {
             const isActive = tab.id === active.id;
@@ -27,13 +27,15 @@ export function SuitesPage({ initialCategory }: { initialCategory?: string }) {
                 key={tab.id}
                 type="button"
                 onClick={() => navigate(`/suites/${tab.slug}`)}
-                className={`relative shrink-0 pb-3 text-[13px] font-medium transition-colors ${
-                  isActive ? 'text-white' : 'text-zinc-500 hover:text-zinc-200'
+                className={`relative shrink-0 pb-2.5 text-[13px] transition-colors ${
+                  isActive
+                    ? 'font-medium text-[#EDEEF0]'
+                    : 'font-normal text-[#6C727E] hover:text-[#EDEEF0]'
                 }`}
               >
                 {tab.label}
                 {isActive && (
-                  <span className="absolute inset-x-0 bottom-0 h-[2px] rounded-full bg-zinc-100" />
+                  <span className="absolute inset-x-0 bottom-0 h-[1.5px] bg-[#EDEEF0]" />
                 )}
               </button>
             );

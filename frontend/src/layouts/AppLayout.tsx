@@ -7,16 +7,16 @@ export function AppLayout() {
   const [mobileOpen, setMobileOpen] = useState(false);
 
   return (
-    <div className="lab-surface min-h-screen text-zinc-100">
+    <div className="min-h-screen bg-[#0B0C0E] text-[#EDEEF0]">
+      {/* Mobile-only navigation drawer */}
       <Sidebar mobileOpen={mobileOpen} onCloseMobile={() => setMobileOpen(false)} />
 
-      <div className="flex min-h-screen flex-col lg:pl-56">
+      {/* Full-width workspace with auto-hiding top menu bar */}
+      <div className="flex min-h-screen flex-col">
         <Navbar onOpenMobileMenu={() => setMobileOpen(true)} />
 
-        <main className="flex-1 px-5 py-7 lg:px-10">
-          <div className="mx-auto max-w-6xl">
-            <Outlet />
-          </div>
+        <main className="flex-1 w-full px-5 py-6 lg:px-8 lg:pt-9">
+          <Outlet />
         </main>
       </div>
     </div>

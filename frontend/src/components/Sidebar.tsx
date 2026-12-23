@@ -10,7 +10,7 @@ interface SidebarProps {
   onCloseMobile: () => void;
 }
 
-function SidebarLink({
+function DrawerLink({
   item,
   onNavigate,
 }: {
@@ -28,93 +28,78 @@ function SidebarLink({
     <NavLink
       to={item.path}
       onClick={onNavigate}
-      className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-medium transition-colors ${
+      className={`flex items-center gap-2.5 rounded-md px-3 py-2.5 text-[14px] transition-colors ${
         isCurrent
-          ? 'bg-white/[0.08] text-white'
-          : 'text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-100'
+          ? 'bg-[#181A1F] font-medium text-[#EDEEF0]'
+          : 'font-normal text-[#9DA3AE] hover:bg-[#15171B] hover:text-[#EDEEF0]'
       }`}
     >
-      <span className={isCurrent ? 'text-white' : 'text-zinc-500'}>{item.icon}</span>
+      <span className={isCurrent ? 'text-[#EDEEF0]' : 'text-[#6C727E]'}>{item.icon}</span>
       <span>{item.label}</span>
     </NavLink>
   );
 }
 
-function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
+export function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
   const { health, backendOnline, selectedModel } = useLab();
   const dotColor = !backendOnline
-    ? 'bg-[#F43F5E]'
+    ? 'bg-[#E5484D]'
     : health?.ollama_reachable
-      ? 'bg-[#10B981]'
-      : 'bg-[#F59E0B]';
+      ? 'bg-[#30A46C]'
+      : 'bg-[#E5A93B]';
 
   return (
-    <div className="flex h-full flex-col border-r border-[#1A1F29] bg-[#090B0F]">
-      <div className="flex h-14 items-center px-4">
-        <LogoMark />
-      </div>
-
-      <nav className="flex-1 px-3 py-4 space-y-1" aria-label="Primary Navigation">
-        {PRIMARY_NAV_ITEMS.map((item) => (
-          <SidebarLink key={item.id} item={item} onNavigate={onNavigate} />
-        ))}
-      </nav>
-
-      <div className="border-t border-[#161B24] p-3 space-y-2">
-        <SidebarLink item={SETTINGS_NAV_ITEM} onNavigate={onNavigate} />
-
-        <Link
-          to="/settings"
-          onClick={onNavigate}
-          className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-[12px] transition-colors hover:bg-white/[0.04]"
-        >
-          <span className={`h-2 w-2 shrink-0 rounded-full ${dotColor}`} />
-          <span className="truncate font-mono text-zinc-300">
-            {selectedModel ? selectedModel.name : 'No model'}
-          </span>
-        </Link>
-      </div>
-    </div>
-  );
-}
-
-export function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
-  return (
-    <>
-      <aside className="hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:block lg:w-56">
-        <SidebarContent />
-      </aside>
-
-      <AnimatePresence>
-        {mobileOpen && (
-          <div className="fixed inset-0 z-50 lg:hidden">
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              onClick={onCloseMobile}
-              className="absolute inset-0 bg-black/70 backdrop-blur-sm"
-            />
-            <motion.aside
-              initial={{ x: -240 }}
-              animate={{ x: 0 }}
-              exit={{ x: -240 }}
-              transition={{ type: 'spring', stiffness: 360, damping: 36 }}
-              className="relative h-full w-56 max-w-[80vw]"
-            >
+    <AnimatePresence>
+      {mobileOpen && (
+        <div className="fixed inset-0 z-50 lg:hidden">
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={onCloseMobile}
+            className="absolute inset-0 bg-black/70"
+          />
+          <motion.aside
+            initial={{ x: -240 }}
+            animate={{ x: 0 }}
+            exit={{ x: -240 }}
+            transition={{ duration: 0.16, ease: 'easeOut' }}
+            className="relative flex h-full w-60 max-w-[82vw] flex-col border-r border-[#22252B] bg-[#0F1013]"
+          >
+            <div className="flex h-14 items-center justify-between border-b border-[#22252B] px-4">
+              <LogoMark />
               <button
                 type="button"
                 onClick={onCloseMobile}
                 aria-label="Close navigation menu"
-                className="absolute right-3 top-3.5 z-10 rounded-md p-1 text-zinc-400 hover:text-white"
+                className="rounded p-1 text-[#9DA3AE] hover:text-[#EDEEF0]"
               >
                 <X className="h-4 w-4" />
               </button>
-              <SidebarContent onNavigate={onCloseMobile} />
-            </motion.aside>
-          </div>
-        )}
-      </AnimatePresence>
-    </>
+            </div>
+
+            <nav className="flex-1 px-3 py-3 space-y-1" aria-label="Mobile Navigation">
+              {PRIMARY_NAV_ITEMS.map((item) => (
+                <DrawerLink key={item.id} item={item} onNavigate={onCloseMobile} />
+              ))}
+            </nav>
+
+            <div className="border-t border-[#22252B] p-3 space-y-1">
+              <DrawerLink item={SETTINGS_NAV_ITEM} onNavigate={onCloseMobile} />
+              <Link
+                to="/settings"
+                onClick={onCloseMobile}
+                className="flex items-center gap-2 rounded-md px-3 py-2 text-[12px] text-[#9DA3AE] hover:bg-[#15171B] hover:text-[#EDEEF0]"
+              >
+                <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${dotColor}`} />
+                <span className="truncate">
+                  {selectedModel ? selectedModel.name : 'No model connected'}
+                </span>
+              </Link>
+            </div>
+          </motion.aside>
+        </div>
+      )}
+    </AnimatePresence>
   );
 }

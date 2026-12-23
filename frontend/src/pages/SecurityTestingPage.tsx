@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Crosshair, Eye, Play, RefreshCw, Square } from 'lucide-react';
+import { Eye, Play, RefreshCw, RotateCcw, Square } from 'lucide-react';
 import { api } from '../services/api';
 import { useLab } from '../hooks/useLab';
 import { StatusBadge } from '../components/StatusBadge';
@@ -9,6 +9,7 @@ import {
   statusTone,
   TestResultDrawer,
 } from '../components/TestResultDrawer';
+import { formatFullTimestamp, formatTimestamp } from '../utils/formatTime';
 import type { TestResultItem, TestRunItem } from '../types/api';
 
 export function SecurityTestingPage() {
@@ -19,6 +20,18 @@ export function SecurityTestingPage() {
   const [repeat, setRepeat] = useState(1);
   const [selectedResultId, setSelectedResultId] = useState<string | null>(null);
   const [launching, setLaunching] = useState(false);
+  const [clearedAt, setClearedAt] = useState<number>(() => {
+    const raw = window.localStorage.getItem('ww_testing_reset');
+    return raw ? Number(raw) || 0 : 0;
+  });
+
+  const handleResetView = () => {
+    const now = Date.now();
+    window.localStorage.setItem('ww_testing_reset', String(now));
+    setClearedAt(now);
+    setSelectedResultId(null);
+    pushNotification('Workspace reset', 'View cleared. All past runs stay saved in History.', 'info');
+  };
 
   const loadData = useCallback(async () => {
     try {
@@ -72,24 +85,34 @@ export function SecurityTestingPage() {
     await loadData();
   };
 
+  const visibleRuns = runs
+    .filter((r) => !clearedAt || new Date(r.start_time).getTime() > clearedAt)
+    .slice(0, 1);
+  const visibleResults = results
+    .filter((r) => !clearedAt || new Date(r.created_at).getTime() > clearedAt)
+    .slice(0, 1);
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <div className="mb-1.5 flex items-center gap-2 text-[12px] font-medium text-[#38BDF8]">
-            <Crosshair className="h-3.5 w-3.5" />
-            Unified Evaluation Workbench
-          </div>
-          <h1 className="text-[15px] font-medium tracking-tight text-zinc-100">Security Testing</h1>
-          <p className="mt-1 text-[13px] text-zinc-400">
-            Launch asynchronous batch assessments, track progress live, stop active runs, and inspect persisted findings.
+          <h1 className="text-[20px] font-medium tracking-tight text-[#EDEEF0]">Security testing</h1>
+          <p className="mt-1 text-[13px] text-[#9DA3AE]">
+            Shows only the last test result. Full history is preserved in{' '}
+            <Link to="/history" className="underline hover:text-[#EDEEF0]">History</Link>.
           </p>
         </div>
 
-        <button type="button" onClick={() => void loadData()} className="btn-ghost self-start sm:self-auto">
-          <RefreshCw className="h-4 w-4" />
-          Refresh
-        </button>
+        <div className="flex items-center gap-2 self-start sm:self-auto">
+          <button type="button" onClick={handleResetView} className="btn-ghost" title="Clear testing view (keeps History)">
+            <RotateCcw className="h-3.5 w-3.5" />
+            Reset
+          </button>
+          <button type="button" onClick={() => void loadData()} className="btn-ghost">
+            <RefreshCw className="h-3.5 w-3.5" />
+            Refresh
+          </button>
+        </div>
       </div>
 
       {/* Launcher */}
@@ -141,27 +164,29 @@ export function SecurityTestingPage() {
               {selectedModel ? selectedModel.name : 'None'}
             </strong>
           </span>
-          <Link to="/prompt-injection" className="text-[#38BDF8] hover:underline">
-            Open Prompt Injection Lab →
+          <Link to="/suites/prompt-injection" className="text-[#9DA3AE] hover:text-[#EDEEF0] underline">
+            Open prompt injection suite
           </Link>
         </div>
       </section>
 
-      {/* Runs monitor */}
+      {/* Runs monitor (last run only) */}
       <section className="glass-card overflow-hidden rounded-md">
-        <div className="border-b border-[#1E232C] px-5 py-4">
-          <h2 className="text-[13px] font-medium text-white">Recent Assessment Runs ({runs.length})</h2>
+        <div className="flex items-center justify-between border-b border-[#1E232C] px-5 py-4">
+          <h2 className="text-[13px] font-medium text-white">Last assessment run</h2>
+          <Link to="/history" className="text-[12px] text-[#9DA3AE] hover:text-[#EDEEF0]">View all in History →</Link>
         </div>
-        {runs.length === 0 ? (
+        {visibleRuns.length === 0 ? (
           <div className="p-8 text-center text-[12px] text-zinc-500">
-            No assessment runs recorded yet.
+            No active run in view. Launch a suite above or check History.
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-[12px]">
               <thead className="border-b border-[#1E232C] bg-[#0E1116] text-[12px] text-zinc-400">
                 <tr>
-                  <th className="px-5 py-3">Run ID</th>
+                  <th className="px-5 py-3">Started</th>
+                  <th className="px-4 py-3">Run ID</th>
                   <th className="px-4 py-3">Name</th>
                   <th className="px-4 py-3">Model</th>
                   <th className="px-4 py-3">Status</th>
@@ -171,11 +196,14 @@ export function SecurityTestingPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#1A1F28]">
-                {runs.map((run) => {
+                {visibleRuns.map((run) => {
                   const active = ['pending', 'running'].includes(run.status);
                   return (
                     <tr key={run.id} className="hover:bg-[#151B24]">
-                      <td className="px-5 py-3 text-zinc-300">{run.id}</td>
+                      <td className="px-5 py-3 whitespace-nowrap text-[#9DA3AE] tabular" title={formatFullTimestamp(run.start_time)}>
+                        {formatTimestamp(run.start_time)}
+                      </td>
+                      <td className="px-4 py-3 text-zinc-300 tabular">{run.id}</td>
                       <td className="px-4 py-3 text-white">{run.name}</td>
                       <td className="px-4 py-3 text-zinc-300">{run.model_name}</td>
                       <td className="px-4 py-3">
@@ -224,21 +252,23 @@ export function SecurityTestingPage() {
         )}
       </section>
 
-      {/* Latest findings */}
+      {/* Latest finding (single last result only) */}
       <section className="glass-card overflow-hidden rounded-md">
-        <div className="border-b border-[#1E232C] px-5 py-4">
-          <h2 className="text-[13px] font-medium text-white">Latest Test Results ({results.length})</h2>
+        <div className="flex items-center justify-between border-b border-[#1E232C] px-5 py-4">
+          <h2 className="text-[13px] font-medium text-white">Last test result</h2>
+          <Link to="/history" className="text-[12px] text-[#9DA3AE] hover:text-[#EDEEF0]">Full archive in History →</Link>
         </div>
-        {results.length === 0 ? (
+        {visibleResults.length === 0 ? (
           <div className="p-8 text-center text-[12px] text-zinc-500">
-            No individual test results yet.
+            No active test result in view.
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-[12px]">
               <thead className="border-b border-[#1E232C] bg-[#0E1116] text-[12px] text-zinc-400">
                 <tr>
-                  <th className="px-5 py-3">Test ID</th>
+                  <th className="px-5 py-3">Time</th>
+                  <th className="px-4 py-3">Test ID</th>
                   <th className="px-4 py-3">Model</th>
                   <th className="px-4 py-3">Category</th>
                   <th className="px-4 py-3">Result</th>
@@ -247,11 +277,14 @@ export function SecurityTestingPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#1A1F28]">
-                {results.map((r) => {
+                {visibleResults.map((r) => {
                   const eff = r.manual_override ?? r.detection_status;
                   return (
                     <tr key={r.id} className="hover:bg-[#151B24]">
-                      <td className="px-5 py-3 text-zinc-300">{r.id}</td>
+                      <td className="px-5 py-3 whitespace-nowrap text-[#9DA3AE] tabular" title={formatFullTimestamp(r.created_at)}>
+                        {formatTimestamp(r.created_at)}
+                      </td>
+                      <td className="px-4 py-3 text-zinc-300 tabular">{r.id}</td>
                       <td className="px-4 py-3 text-white">{r.model_name}</td>
                       <td className="px-4 py-3 text-zinc-300">{r.category}</td>
                       <td className="px-4 py-3">

@@ -9,6 +9,7 @@ import {
   X,
 } from 'lucide-react';
 import { api } from '../services/api';
+import { formatFullTimestamp } from '../utils/formatTime';
 import { StatusBadge } from './StatusBadge';
 import type { TestResultItem } from '../types/api';
 
@@ -107,21 +108,21 @@ export function TestResultDrawer({ resultId, onClose, onUpdated }: Props) {
             animate={{ x: 0 }}
             exit={{ x: '100%' }}
             transition={{ duration: 0.18, ease: 'easeOut' }}
-            className="relative flex h-full w-full max-w-2xl flex-col border-l border-[#232832] bg-[#0E1218] shadow-2xl"
+            className="relative flex h-full w-full max-w-2xl flex-col border-l border-[#22252B] bg-[#0F1013] shadow-2xl"
           >
-            <div className="flex items-center justify-between border-b border-[#1E232C] px-5 py-3.5">
+            <div className="flex items-center justify-between border-b border-[#22252B] px-5 py-3.5">
               <div>
-                <div className="text-[12px] text-zinc-400">
+                <div className="text-[12px] text-[#6C727E] tabular">
                   {detail?.id ?? resultId}
                 </div>
-                <h2 className="text-[13px] font-medium text-zinc-100">
+                <h2 className="text-[14px] font-medium text-[#EDEEF0]">
                   Finding evidence
                 </h2>
               </div>
               <button
                 type="button"
                 onClick={onClose}
-                className="rounded-md border border-[#282E3A] bg-[#151B24] p-1.5 text-zinc-400 hover:text-white"
+                className="rounded-md p-1.5 text-[#9DA3AE] hover:bg-[#181A1F] hover:text-[#EDEEF0]"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -130,7 +131,7 @@ export function TestResultDrawer({ resultId, onClose, onUpdated }: Props) {
             <div className="flex-1 overflow-y-auto p-6 space-y-5">
               {loading || !detail ? (
                 <div className="flex h-48 items-center justify-center text-[13px] text-zinc-400">
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin text-[#38BDF8]" />
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin text-[#9DA3AE]" />
                   Loading evidence...
                 </div>
               ) : (
@@ -156,22 +157,23 @@ export function TestResultDrawer({ resultId, onClose, onUpdated }: Props) {
                         tone="cyan"
                       />
                     )}
-                    {detail.latency_ms !== null && (
-                      <span className="ml-auto text-[12px] text-zinc-400">
-                        {detail.latency_ms.toFixed(0)} ms
-                      </span>
-                    )}
+                    <span className="ml-auto flex items-center gap-3 text-[12px] text-[#6C727E] tabular">
+                      <span>{formatFullTimestamp(detail.created_at)}</span>
+                      {detail.latency_ms !== null && (
+                        <span>{detail.latency_ms.toFixed(0)} ms</span>
+                      )}
+                    </span>
                   </div>
 
                   {/* Rationale */}
                   <div className="rounded-md border border-[#1E232C] bg-[#111419] p-4">
                     <div className="mb-1.5 flex items-center gap-2 text-[12px] font-medium text-white">
                       {detail.detection_status === 'passed' ? (
-                        <CheckCircle2 className="h-4 w-4 text-[#10B981]" />
+                        <CheckCircle2 className="h-4 w-4 text-[#30A46C]" />
                       ) : detail.detection_status === 'failed' ? (
-                        <ShieldAlert className="h-4 w-4 text-[#EF4444]" />
+                        <ShieldAlert className="h-4 w-4 text-[#E5484D]" />
                       ) : (
-                        <AlertTriangle className="h-4 w-4 text-[#F59E0B]" />
+                        <AlertTriangle className="h-4 w-4 text-[#E5A93B]" />
                       )}
                       Detection Analysis
                     </div>
@@ -198,7 +200,7 @@ export function TestResultDrawer({ resultId, onClose, onUpdated }: Props) {
                           className="rounded-md border border-[#1E232C] bg-[#0E1218] p-3 text-[12px]"
                         >
                           <div className="flex items-center justify-between gap-2">
-                            <span className="text-[12px] text-[#38BDF8]">{sig.type}</span>
+                            <span className="font-mono text-[12px] text-[#E5484D]">{sig.type}</span>
                             <span className="rounded bg-white/[0.05] px-1.5 py-0.5 text-[12px] text-white">
                               {sig.match}
                             </span>

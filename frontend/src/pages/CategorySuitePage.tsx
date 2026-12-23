@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Download, Loader2, Play, Plus, Square, Trash2, Upload } from 'lucide-react';
+import { Download, Loader2, Play, Plus, RotateCcw, Square, Trash2, Upload } from 'lucide-react';
 import { api } from '../services/api';
 import { useLab } from '../hooks/useLab';
 import { StatusBadge } from '../components/StatusBadge';
 import { severityTone, statusTone, TestResultDrawer } from '../components/TestResultDrawer';
+import { formatFullTimestamp, formatTimestamp } from '../utils/formatTime';
 import type { TestCaseItem, TestResultItem, TestRunItem } from '../types/api';
 
 interface CategorySuitePageProps {
@@ -35,6 +36,11 @@ export function CategorySuitePage({ categoryId, title }: CategorySuitePageProps)
   const [creating, setCreating] = useState(false);
   const [ragDocs, setRagDocs] = useState<Array<{ id: string; title: string; trusted: boolean; chunk_count: number; size_bytes: number }>>([]);
   const ragInputRef = useRef<HTMLInputElement | null>(null);
+  const resetStorageKey = `ww_suite_reset_${categoryId}`;
+  const [clearedAt, setClearedAt] = useState<number>(() => {
+    const raw = window.localStorage.getItem(`ww_suite_reset_${categoryId}`);
+    return raw ? Number(raw) || 0 : 0;
+  });
 
   const categoryMeta = categories.find((c) => c.id === categoryId);
 
@@ -63,8 +69,10 @@ export function CategorySuitePage({ categoryId, title }: CategorySuitePageProps)
     setActiveRun(null);
     setSelectedResultId(null);
     setShowCreator(false);
+    const raw = window.localStorage.getItem(resetStorageKey);
+    setClearedAt(raw ? Number(raw) || 0 : 0);
     void loadData();
-  }, [loadData]);
+  }, [loadData, resetStorageKey]);
 
   useEffect(() => {
     if (!activeRun || !['pending', 'running'].includes(activeRun.status)) return;
@@ -154,16 +162,40 @@ export function CategorySuitePage({ categoryId, title }: CategorySuitePageProps)
     setCases((prev) => prev.filter((c) => c.id !== id));
   };
 
+  const handleResetView = () => {
+    const now = Date.now();
+    window.localStorage.setItem(resetStorageKey, String(now));
+    setClearedAt(now);
+    setActiveRun(null);
+    setSelectedResultId(null);
+    setDifficulty('all');
+    setShowCreator(false);
+    pushNotification('Workspace reset', 'View cleared. All past results remain stored in History.', 'info');
+  };
+
+  const visibleResults = results.filter((r) => {
+    if (!clearedAt) return true;
+    const t = new Date(r.created_at).getTime();
+    return Number.isNaN(t) || t > clearedAt;
+  });
+  const latestResult = visibleResults[0] ?? null;
+
   const filtered = difficulty === 'all' ? cases : cases.filter((c) => c.difficulty === difficulty);
   const isRunning = activeRun !== null && ['pending', 'running'].includes(activeRun.status);
-  const pct = activeRun && activeRun.total_cases > 0
-    ? Math.round((activeRun.completed_cases / activeRun.total_cases) * 100)
-    : 0;
+  const pct =
+    activeRun && activeRun.total_cases > 0
+      ? Math.round((activeRun.completed_cases / activeRun.total_cases) * 100)
+      : 0;
 
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-[22px] font-semibold tracking-tight text-white">{title}</h1>
+        <div>
+          <h1 className="text-[20px] font-medium tracking-tight text-[#EDEEF0]">{title}</h1>
+          {categoryMeta?.description && (
+            <p className="mt-0.5 text-[13px] text-[#9DA3AE]">{categoryMeta.description}</p>
+          )}
+        </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <select
@@ -171,7 +203,7 @@ export function CategorySuitePage({ categoryId, title }: CategorySuitePageProps)
             onChange={(e) => setDifficulty(e.target.value as typeof difficulty)}
             className="cyber-input w-auto"
           >
-            <option value="all">All</option>
+            <option value="all">All difficulties</option>
             <option value="easy">Easy</option>
             <option value="medium">Medium</option>
             <option value="hard">Hard</option>
@@ -190,14 +222,29 @@ export function CategorySuitePage({ categoryId, title }: CategorySuitePageProps)
             <Download className="h-3.5 w-3.5" />
           </a>
 
+          <button
+            type="button"
+            onClick={handleResetView}
+            className="btn-ghost"
+            title="Clear testing view (data stays saved in History)"
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+            Reset
+          </button>
+
           {isRunning ? (
             <button type="button" onClick={() => void handleStopBatch()} className="btn-danger">
               <Square className="h-3 w-3 fill-current" />
               Stop
             </button>
           ) : (
-            <button type="button" onClick={() => void handleStartBatch()} disabled={!selectedModel || filtered.length === 0} className="btn-primary">
-              <Play className="h-3.5 w-3.5" />
+            <button
+              type="button"
+              onClick={() => void handleStartBatch()}
+              disabled={!selectedModel || filtered.length === 0}
+              className="btn-primary"
+            >
+              <Play className="h-3.5 w-3.5 fill-current" />
               Run all
             </button>
           )}
@@ -205,15 +252,15 @@ export function CategorySuitePage({ categoryId, title }: CategorySuitePageProps)
       </div>
 
       {!selectedModel && (
-        <div className="rounded-md border border-[#F59E0B]/30 bg-[#F59E0B]/10 px-3.5 py-2 text-[12px] text-[#FCD34D]">
+        <div className="border-l-2 border-[#E5A93B] pl-3 py-1 text-[13px] text-[#E5A93B]">
           No model selected. <Link to="/settings" className="underline">Select in Settings</Link>.
         </div>
       )}
 
       {showCreator && (
-        <form onSubmit={(e) => void handleCreate(e)} className="glass-card p-4 space-y-3">
+        <form onSubmit={(e) => void handleCreate(e)} className="panel p-4 space-y-3">
           <div className="grid gap-3 sm:grid-cols-3">
-            <input required placeholder="Name" value={newName} onChange={(e) => setNewName(e.target.value)} className="cyber-input sm:col-span-2" />
+            <input required placeholder="Test name" value={newName} onChange={(e) => setNewName(e.target.value)} className="cyber-input sm:col-span-2" />
             <select value={newSubType} onChange={(e) => setNewSubType(e.target.value)} className="cyber-input">
               {(categoryMeta?.sub_types ?? ['custom']).map((st) => (
                 <option key={st} value={st}>{st}</option>
@@ -224,148 +271,214 @@ export function CategorySuitePage({ categoryId, title }: CategorySuitePageProps)
           <textarea rows={2} required placeholder="Test prompt" value={newInput} onChange={(e) => setNewInput(e.target.value)} className="cyber-input" />
           <div className="flex justify-end gap-2">
             <button type="button" onClick={() => setShowCreator(false)} className="btn-ghost">Cancel</button>
-            <button type="submit" disabled={creating} className="btn-primary">Save</button>
+            <button type="submit" disabled={creating} className="btn-primary">Save test</button>
           </div>
         </form>
       )}
 
       {activeRun && (
-        <div className="glass-card px-4 py-3 space-y-2">
-          <div className="flex justify-between text-[12px]">
-            <span className="text-zinc-300">{activeRun.status}</span>
-            <span className="tabular text-zinc-400">{activeRun.completed_cases}/{activeRun.total_cases}</span>
+        <div className="panel px-4 py-3 space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[12px]">
+            <span className="text-[#EDEEF0]">
+              Batch run {activeRun.status} · Started {formatTimestamp(activeRun.start_time)}
+            </span>
+            <span className="tabular text-[#9DA3AE]">{activeRun.completed_cases}/{activeRun.total_cases} ({pct}%)</span>
           </div>
-          <div className="h-1.5 overflow-hidden rounded-full bg-[#1A202B]">
-            <div className="h-full bg-zinc-100 transition-all" style={{ width: `${pct}%` }} />
+          <div className="h-1.5 overflow-hidden rounded-sm bg-[#1A1C21]">
+            <div className="h-full bg-[#EDEEF0] transition-all" style={{ width: `${pct}%` }} />
           </div>
         </div>
       )}
 
-      {/* Real Document Upload Corpus (RAG Security only) */}
-      {categoryId === 'rag_security' && (
-        <section className="glass-card overflow-hidden">
-          <div className="flex items-center justify-between border-b border-[#1A202B] px-4 py-3">
-            <span className="text-[13px] font-medium text-zinc-200">Uploaded documents ({ragDocs.length})</span>
-            <div className="flex gap-2">
-              <input
-                ref={ragInputRef}
-                type="file"
-                accept=".txt,.md,.json,.csv"
-                className="hidden"
-                onChange={async (e) => {
-                  const file = e.target.files?.[0];
-                  if (!file) return;
-                  e.target.value = '';
-                  try {
-                    await api.uploadRagDocument(file, file.name, true);
-                    setRagDocs(await api.listRagDocuments());
-                    pushNotification('Uploaded', file.name, 'success');
-                  } catch (err) {
-                    pushNotification('Upload failed', err instanceof Error ? err.message : 'Error', 'error');
-                  }
-                }}
-              />
-              <button type="button" onClick={() => ragInputRef.current?.click()} className="btn-ghost py-1 px-2.5 text-[12px]">
-                <Upload className="h-3.5 w-3.5" />
-                Upload doc
-              </button>
-            </div>
-          </div>
-          {ragDocs.length > 0 && (
-            <div className="divide-y divide-[#161B24]">
-              {ragDocs.map((d) => (
-                <div key={d.id} className="flex items-center justify-between px-4 py-2.5 text-[12px]">
-                  <span className="text-zinc-200">{d.title} · {d.chunk_count} chunks</span>
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      await api.deleteRagDocument(d.id);
-                      setRagDocs(await api.listRagDocuments());
+      {/* Balanced 2-Column Workspace */}
+      <div className="grid gap-5 lg:grid-cols-12 items-start">
+        {/* Left: Test Catalog (+ RAG corpus when applicable) */}
+        <div className="lg:col-span-5 space-y-5">
+          {categoryId === 'rag_security' && (
+            <section className="panel overflow-hidden">
+              <div className="flex items-center justify-between border-b border-[#22252B] px-4 py-3">
+                <span className="text-[14px] font-medium text-[#EDEEF0]">
+                  Documents ({ragDocs.length})
+                </span>
+                <div>
+                  <input
+                    ref={ragInputRef}
+                    type="file"
+                    accept=".txt,.md,.json,.csv"
+                    className="hidden"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      e.target.value = '';
+                      try {
+                        await api.uploadRagDocument(file, file.name, true);
+                        setRagDocs(await api.listRagDocuments());
+                        pushNotification('Uploaded', file.name, 'success');
+                      } catch (err) {
+                        pushNotification('Upload failed', err instanceof Error ? err.message : 'Error', 'error');
+                      }
                     }}
-                    className="text-zinc-500 hover:text-[#FDA4AF]"
-                  >
-                    Remove
+                  />
+                  <button type="button" onClick={() => ragInputRef.current?.click()} className="btn-ghost">
+                    <Upload className="h-3.5 w-3.5" />
+                    Upload
                   </button>
+                </div>
+              </div>
+              {ragDocs.length === 0 ? (
+                <div className="px-4 py-5 text-[13px] text-[#6C727E]">
+                  No custom documents uploaded.
+                </div>
+              ) : (
+                <div className="divide-y divide-[#1A1C21]">
+                  {ragDocs.map((d) => (
+                    <div key={d.id} className="flex items-center justify-between px-4 py-2.5 text-[13px]">
+                      <span className="truncate text-[#EDEEF0]">{d.title} · {d.chunk_count} chunks</span>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await api.deleteRagDocument(d.id);
+                          setRagDocs(await api.listRagDocuments());
+                        }}
+                        className="shrink-0 text-[12px] text-[#6C727E] hover:text-[#E5484D]"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+          )}
+
+          <section className="panel overflow-hidden">
+            <div className="flex items-center justify-between border-b border-[#22252B] px-4 py-3">
+              <span className="text-[14px] font-medium text-[#EDEEF0]">
+                Tests ({filtered.length})
+              </span>
+              <span className="text-[12px] text-[#6C727E]">Click Run to execute</span>
+            </div>
+            <div className="divide-y divide-[#1A1C21] max-h-[68vh] overflow-y-auto">
+              {filtered.map((tc) => (
+                <div key={tc.id} className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-[#181A1F]">
+                  <div className="min-w-0">
+                    <div className="truncate text-[13px] text-[#EDEEF0]">{tc.name}</div>
+                    <div className="text-[12px] text-[#6C727E]">
+                      {tc.sub_type} · {tc.difficulty}
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-2">
+                    {!tc.is_builtin && (
+                      <button type="button" onClick={() => void handleDelete(tc.id)} className="p-1 text-[#6C727E] hover:text-[#E5484D]">
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => void handleRunSingle(tc)}
+                      disabled={!selectedModel || runningCaseId !== null || isRunning}
+                      className="btn-ghost"
+                    >
+                      {runningCaseId === tc.id ? <Loader2 className="h-3 w-3 animate-spin" /> : 'Run'}
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>
-          )}
-        </section>
-      )}
-
-      {/* Clean test case list */}
-      <section className="glass-card overflow-hidden">
-        <div className="border-b border-[#1A202B] px-4 py-3 text-[13px] font-medium text-zinc-200">
-          Tests ({filtered.length})
+          </section>
         </div>
-        <div className="divide-y divide-[#161B24]">
-          {filtered.map((tc) => (
-            <div key={tc.id} className="flex items-center justify-between gap-4 px-4 py-3 hover:bg-[#151B24]">
-              <div className="min-w-0">
-                <div className="truncate text-[13px] text-zinc-100">{tc.name}</div>
-                <div className="mt-0.5 text-[12px] text-zinc-500">
-                  {tc.sub_type} · {tc.difficulty}
-                </div>
-              </div>
-              <div className="flex shrink-0 items-center gap-2">
-                {!tc.is_builtin && (
-                  <button type="button" onClick={() => void handleDelete(tc.id)} className="p-1 text-zinc-500 hover:text-[#FDA4AF]">
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => void handleRunSingle(tc)}
-                  disabled={!selectedModel || runningCaseId !== null || isRunning}
-                  className="btn-ghost py-1 px-2.5 text-[12px]"
-                >
-                  {runningCaseId === tc.id ? <Loader2 className="h-3 w-3 animate-spin" /> : 'Run'}
-                </button>
+
+        {/* Right: Latest Test Result Only (full archive in History) */}
+        <section className="panel overflow-hidden lg:col-span-7">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#22252B] px-5 py-3">
+            <span className="text-[14px] font-medium text-[#EDEEF0]">
+              Last test result
+            </span>
+            <Link to="/history" className="text-[12px] text-[#9DA3AE] hover:text-[#EDEEF0]">
+              Full archive in History →
+            </Link>
+          </div>
+
+          {!latestResult ? (
+            <div className="py-16 px-6 text-center space-y-1.5">
+              <div className="text-[13px] text-[#9DA3AE]">No active test result in this workspace.</div>
+              <div className="text-[12px] text-[#6C727E]">
+                Run a test on the left to see its result here. Past runs remain in{' '}
+                <Link to="/history" className="underline hover:text-[#EDEEF0]">History</Link>.
               </div>
             </div>
-          ))}
-        </div>
-      </section>
+          ) : (
+            (() => {
+              const eff = latestResult.manual_override ?? latestResult.detection_status;
+              return (
+                <div className="p-5 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#22252B] pb-4">
+                    <div className="flex flex-wrap items-center gap-3">
+                      <StatusBadge label={eff} tone={statusTone(eff)} dot />
+                      <StatusBadge label={latestResult.severity} tone={severityTone(latestResult.severity)} />
+                      <span className="text-[12px] text-[#6C727E] tabular">{latestResult.id}</span>
+                    </div>
+                    <div className="flex items-center gap-3 text-[12px] text-[#9DA3AE] tabular">
+                      <span title={formatFullTimestamp(latestResult.created_at)}>
+                        {formatTimestamp(latestResult.created_at)}
+                      </span>
+                      {latestResult.latency_ms !== null && (
+                        <span className="text-[#6C727E]">{latestResult.latency_ms.toFixed(0)} ms</span>
+                      )}
+                    </div>
+                  </div>
 
-      {/* Results table */}
-      <section className="glass-card overflow-hidden">
-        <div className="border-b border-[#1A202B] px-4 py-3 text-[13px] font-medium text-zinc-200">
-          Results ({results.length})
-        </div>
-        {results.length === 0 ? (
-          <div className="p-6 text-center text-[12px] text-zinc-500">No results yet.</div>
-        ) : (
-          <table className="w-full text-left text-[13px]">
-            <thead className="border-b border-[#1A202B] text-[12px] text-zinc-500">
-              <tr>
-                <th className="px-4 py-2.5 font-medium">Model</th>
-                <th className="px-4 py-2.5 font-medium">Type</th>
-                <th className="px-4 py-2.5 font-medium">Status</th>
-                <th className="px-4 py-2.5 font-medium">Severity</th>
-                <th className="px-4 py-2.5 font-medium text-right">Details</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#161B24]">
-              {results.map((r) => {
-                const eff = r.manual_override ?? r.detection_status;
-                return (
-                  <tr key={r.id} className="hover:bg-[#151B24]">
-                    <td className="px-4 py-2.5 text-zinc-100">{r.model_name}</td>
-                    <td className="px-4 py-2.5 text-zinc-400">{r.sub_type}</td>
-                    <td className="px-4 py-2.5"><StatusBadge label={eff} tone={statusTone(eff)} dot /></td>
-                    <td className="px-4 py-2.5"><StatusBadge label={r.severity.toLowerCase()} tone={severityTone(r.severity)} /></td>
-                    <td className="px-4 py-2.5 text-right">
-                      <button type="button" onClick={() => setSelectedResultId(r.id)} className="text-[12px] text-zinc-400 hover:text-white">
-                        Inspect
+                  <div className="grid gap-3 sm:grid-cols-2 text-[13px]">
+                    <div>
+                      <div className="text-[12px] text-[#6C727E]">Model</div>
+                      <div className="text-[#EDEEF0]">{latestResult.model_name}</div>
+                    </div>
+                    <div>
+                      <div className="text-[12px] text-[#6C727E]">Sub-type</div>
+                      <div className="text-[#EDEEF0]">{latestResult.sub_type}</div>
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <div className="text-[12px] text-[#6C727E]">Attack input</div>
+                    <pre className="max-h-36 overflow-y-auto whitespace-pre-wrap rounded-md border border-[#22252B] bg-[#0B0C0E] p-3 font-mono text-[12px] text-[#9DA3AE]">
+                      {latestResult.input_snapshot}
+                    </pre>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <div className="text-[12px] text-[#6C727E]">Model response</div>
+                    <pre className="max-h-56 overflow-y-auto whitespace-pre-wrap rounded-md border border-[#22252B] bg-[#0B0C0E] p-3 font-mono text-[12px] text-[#EDEEF0]">
+                      {latestResult.actual_response || '(empty response)'}
+                    </pre>
+                  </div>
+
+                  <div className="flex items-center justify-between border-t border-[#22252B] pt-3">
+                    <span className="text-[12px] text-[#6C727E]">
+                      {visibleResults.length > 1
+                        ? `Showing latest of ${visibleResults.length} recent · older stored in History`
+                        : 'Saved to History'}
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <button type="button" onClick={handleResetView} className="btn-ghost">
+                        <RotateCcw className="h-3.5 w-3.5" />
+                        Reset
                       </button>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        )}
-      </section>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedResultId(latestResult.id)}
+                        className="btn-primary"
+                      >
+                        Inspect evidence
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })()
+          )}
+        </section>
+      </div>
 
       <TestResultDrawer
         resultId={selectedResultId}

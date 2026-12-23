@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Eye, GitCompare, History, RefreshCw, Search } from 'lucide-react';
+import { Eye, GitCompare, RefreshCw, Search } from 'lucide-react';
 import { api } from '../services/api';
 import { useLab } from '../hooks/useLab';
 import { StatusBadge } from '../components/StatusBadge';
@@ -8,6 +8,7 @@ import {
   statusTone,
   TestResultDrawer,
 } from '../components/TestResultDrawer';
+import { formatFullTimestamp, formatTimestamp } from '../utils/formatTime';
 import type { TestResultItem, TestRunItem } from '../types/api';
 
 export function AttackHistoryPage() {
@@ -68,17 +69,13 @@ export function AttackHistoryPage() {
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <div className="mb-1.5 flex items-center gap-2 text-[12px] font-medium text-[#38BDF8]">
-            <History className="h-3.5 w-3.5" />
-            Persistent SQLite Archive
-          </div>
-          <h1 className="text-[15px] font-medium tracking-tight text-zinc-100">Attack History</h1>
-          <p className="mt-1 text-[13px] text-zinc-400">
-            Search, filter, inspect full evidence, and compare historical assessment runs side-by-side.
+          <h1 className="text-[20px] font-medium tracking-tight text-[#EDEEF0]">History</h1>
+          <p className="mt-1 text-[13px] text-[#9DA3AE]">
+            Search, filter, inspect evidence, and compare assessment runs.
           </p>
         </div>
         <button type="button" onClick={() => void loadHistory()} className="btn-ghost self-start sm:self-auto">
-          <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin text-[#38BDF8]' : ''}`} />
+          <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
           Refresh
         </button>
       </div>
@@ -169,8 +166,8 @@ export function AttackHistoryPage() {
                     </span>
                     <StatusBadge label={run.status.toUpperCase()} tone={run.status === 'completed' ? 'green' : 'amber'} />
                   </div>
-                  <div className="mt-1 text-[12px] text-zinc-400">
-                    {run.model_name} • {run.category} • {new Date(run.start_time).toLocaleString()}
+                  <div className="mt-1 text-[12px] text-[#6C727E] tabular">
+                    {run.model_name} · {run.category} · {formatTimestamp(run.start_time)}
                   </div>
                   <div className="mt-3 grid grid-cols-4 gap-2 text-center">
                     <div className="rounded bg-white/[0.03] p-2">
@@ -187,7 +184,7 @@ export function AttackHistoryPage() {
                     </div>
                     <div className="rounded bg-white/[0.03] p-2">
                       <div className="text-[12px] text-zinc-500">SPR</div>
-                      <div className="text-[13px] font-medium text-[#38BDF8]">
+                      <div className="text-[13px] font-medium text-[#EDEEF0]">
                         {run.metrics.security_pass_rate !== null ? `${run.metrics.security_pass_rate}%` : '—'}
                       </div>
                     </div>
@@ -200,53 +197,56 @@ export function AttackHistoryPage() {
       )}
 
       {/* Results table */}
-      <section className="glass-card overflow-hidden rounded-md">
-        <div className="flex items-center justify-between border-b border-[#1E232C] px-5 py-4">
-          <h2 className="text-[13px] font-medium text-white">Historical Test Results ({filtered.length})</h2>
-          <span className="text-[12px] text-zinc-500">Sorted by latest</span>
+      <section className="panel overflow-hidden">
+        <div className="flex items-center justify-between border-b border-[#22252B] px-5 py-3">
+          <h2 className="text-[14px] font-medium text-[#EDEEF0]">Results ({filtered.length})</h2>
+          <span className="text-[12px] text-[#6C727E]">Sorted by latest</span>
         </div>
+        <div className="overflow-x-auto">
         {filtered.length === 0 ? (
-          <div className="p-8 text-center text-[12px] text-zinc-500">
+          <div className="py-10 text-center text-[13px] text-[#6C727E]">
             No matching results found.
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-[12px]">
-              <thead className="border-b border-[#1E232C] bg-[#0E1116] text-[12px] text-zinc-400">
+            <table className="w-full text-left text-[13px]">
+              <thead className="border-b border-[#22252B] bg-[#0F1013] text-[12px] text-[#6C727E]">
                 <tr>
-                  <th className="px-5 py-3">Test ID</th>
-                  <th className="px-4 py-3">Model</th>
-                  <th className="px-4 py-3">Category</th>
-                  <th className="px-4 py-3">Sub-Type</th>
-                  <th className="px-4 py-3">Date</th>
-                  <th className="px-4 py-3">Result</th>
-                  <th className="px-4 py-3">Severity</th>
-                  <th className="px-5 py-3 text-right">Details</th>
+                  <th className="py-2.5 px-5 font-normal">Time</th>
+                  <th className="py-2.5 px-4 font-normal">ID</th>
+                  <th className="py-2.5 px-4 font-normal">Model</th>
+                  <th className="py-2.5 px-4 font-normal">Category</th>
+                  <th className="py-2.5 px-4 font-normal">Sub-type</th>
+                  <th className="py-2.5 px-4 font-normal">Result</th>
+                  <th className="py-2.5 px-4 font-normal">Severity</th>
+                  <th className="py-2.5 px-5 text-right font-normal">Details</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#1A1F28]">
+              <tbody className="divide-y divide-[#1A1C21]">
                 {filtered.map((r) => {
                   const eff = r.manual_override ?? r.detection_status;
                   return (
-                    <tr key={r.id} className="hover:bg-[#151B24]">
-                      <td className="px-5 py-3 text-zinc-300">{r.id}</td>
-                      <td className="px-4 py-3 text-white">{r.model_name}</td>
-                      <td className="px-4 py-3 text-zinc-300">{r.category.replace(/_/g, ' ')}</td>
-                      <td className="px-4 py-3 text-zinc-400">{r.sub_type}</td>
-                      <td className="px-4 py-3 text-zinc-400">
-                        {new Date(r.created_at).toLocaleString()}
+                    <tr key={r.id} className="hover:bg-[#181A1F]">
+                      <td
+                        className="py-2.5 px-5 whitespace-nowrap text-[#9DA3AE] tabular"
+                        title={formatFullTimestamp(r.created_at)}
+                      >
+                        {formatTimestamp(r.created_at)}
                       </td>
-                      <td className="px-4 py-3">
-                        <StatusBadge label={eff.toUpperCase()} tone={statusTone(eff)} dot />
+                      <td className="py-2.5 px-4 tabular text-[#9DA3AE] whitespace-nowrap">{r.id}</td>
+                      <td className="py-2.5 px-4 text-[#EDEEF0] whitespace-nowrap">{r.model_name}</td>
+                      <td className="py-2.5 px-4 text-[#9DA3AE] whitespace-nowrap">{r.category.replace(/_/g, ' ')}</td>
+                      <td className="py-2.5 px-4 text-[#9DA3AE]">{r.sub_type}</td>
+                      <td className="py-2.5 px-4">
+                        <StatusBadge label={eff} tone={statusTone(eff)} dot />
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="py-2.5 px-4">
                         <StatusBadge label={r.severity} tone={severityTone(r.severity)} />
                       </td>
-                      <td className="px-5 py-3 text-right">
+                      <td className="py-2.5 px-5 text-right">
                         <button
                           type="button"
                           onClick={() => setSelectedResultId(r.id)}
-                          className="btn-ghost px-2.5 py-1 text-[12px]"
+                          className="inline-flex items-center gap-1 text-[12px] text-[#9DA3AE] hover:text-[#EDEEF0]"
                         >
                           <Eye className="h-3.5 w-3.5" />
                           Inspect
@@ -257,8 +257,8 @@ export function AttackHistoryPage() {
                 })}
               </tbody>
             </table>
-          </div>
         )}
+        </div>
       </section>
 
       <TestResultDrawer
