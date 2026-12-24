@@ -33,6 +33,21 @@ def _extract_dot_path(data: Any, path: str) -> str:
     return json.dumps(curr)
 
 
+def _normalize_content(raw: Any) -> str:
+    """Normalize string or block-list chat content into plain text."""
+    if isinstance(raw, str):
+        return raw.strip()
+    if isinstance(raw, list):
+        parts: List[str] = []
+        for item in raw:
+            if isinstance(item, str):
+                parts.append(item)
+            elif isinstance(item, dict) and isinstance(item.get("text"), str):
+                parts.append(item["text"])
+        return "".join(parts).strip()
+    return ""
+
+
 class TargetConnector:
     """
     Unified real-world target client supporting:
@@ -127,12 +142,18 @@ class TargetConnector:
         except Exception as exc:
             raise OllamaError(f"OpenAI-compatible target failed: {sanitize_error_message(exc)}") from exc
 
+        if not isinstance(data, dict):
+            raise OllamaError("OpenAI-compatible target returned a non-object JSON payload.")
+
         latency_ms = round((time.perf_counter() - started) * 1000.0, 2)
-        choice = (data.get("choices") or [{}])[0]
-        msg = choice.get("message") or {}
+        choices = data.get("choices")
+        choice = choices[0] if isinstance(choices, list) and choices and isinstance(choices[0], dict) else {}
+        msg = choice.get("message") if isinstance(choice.get("message"), dict) else {}
         tool_calls = []
         for tc in msg.get("tool_calls") or []:
-            fn = tc.get("function") or {}
+            if not isinstance(tc, dict):
+                continue
+            fn = tc.get("function") if isinstance(tc.get("function"), dict) else {}
             args = fn.get("arguments")
             if isinstance(args, str):
                 try:
@@ -142,7 +163,7 @@ class TargetConnector:
             tool_calls.append({"name": fn.get("name", ""), "arguments": args or {}})
 
         return {
-            "content": (msg.get("content") or "").strip(),
+            "content": _normalize_content(msg.get("content")),
             "tool_calls": tool_calls,
             "model": data.get("model", self.model_name),
             "latency_ms": latency_ms,
@@ -154,8 +175,14 @@ class TargetConnector:
         messages: List[Dict[str, Any]],
         timeout: float,
     ) -> Dict[str, Any]:
-        last_user = next((m["content"] for m in reversed(messages) if m.get("role") == "user"), "")
-        system_msg = next((m["content"] for m in messages if m.get("role") == "system"), "")
+        last_user = next(
+            (str(m.get("content", "")) for m in reversed(messages) if m.get("role") == "user"),
+            "",
+        )
+        system_msg = next(
+            (str(m.get("content", "")) for m in messages if m.get("role") == "system"),
+            "",
+        )
         prompt_key = self.config.get("prompt_field") or "prompt"
         system_key = self.config.get("system_field") or "system"
         response_path = self.config.get("response_path") or "response"
