@@ -22,14 +22,14 @@ from backend.app.api import (
     targets,
 )
 from backend.app.core.config import get_settings
-from backend.app.database.session import SessionLocal, init_db
+from backend.app.database import session as db_session
 from backend.app.security_engine.attack_generator.dataset_loader import seed_builtin_test_cases
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    init_db()
-    db = SessionLocal()
+    db_session.init_db()
+    db = db_session.SessionLocal()
     try:
         seed_builtin_test_cases(db)
     finally:
