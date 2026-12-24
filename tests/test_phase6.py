@@ -97,17 +97,29 @@ def test_garak_and_pyrit_return_501_when_unavailable(api_client: TestClient):
 
 
 def test_garak_and_pyrit_reject_unlisted_probes():
-    with patch(
-        "backend.app.security_engine.integrations.garak.adapter.probe_garak_status",
-        return_value={"available": True, "status": "available"},
+    with (
+        patch(
+            "backend.app.security_engine.integrations.garak.adapter.probe_garak_status",
+            return_value={"available": True, "status": "available"},
+        ),
+        patch(
+            "backend.app.security_engine.integrations.garak.adapter._garak_runner_cmd",
+            return_value=["python", "-m", "garak"],
+        ),
     ):
         bad_g = run_garak_scan("llama3.2:3b", ["../../evil; rm -rf /"])
         assert bad_g["executed"] is False
         assert bad_g["status"] == "invalid_request"
 
-    with patch(
-        "backend.app.security_engine.integrations.pyrit.adapter.probe_pyrit_status",
-        return_value={"available": True, "status": "available"},
+    with (
+        patch(
+            "backend.app.security_engine.integrations.pyrit.adapter.probe_pyrit_status",
+            return_value={"available": True, "status": "available"},
+        ),
+        patch(
+            "backend.app.security_engine.integrations.pyrit.adapter._pyrit_python",
+            return_value=Path("python"),
+        ),
     ):
         bad_p = run_pyrit_assessment("llama3.2:3b", "arbitrary_objective", "http://127.0.0.1:11434")
         assert bad_p["executed"] is False
