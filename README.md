@@ -135,3 +135,4 @@ npm run build
 - **No arbitrary code execution:** Tool Abuse runs in a purely simulated intent-inspection sandbox; CLI integrations use `shell=False` with strict allowlists.
 - **Secrets outside source:** Configured strictly via `.env` (gitignored).
 - **Optional local API token:** Set `LOCAL_API_TOKEN` in `.env` to require `X-API-Token` on protected endpoints.
+---
