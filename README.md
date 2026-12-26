@@ -125,7 +125,7 @@ Set-Location frontend
 npm run typecheck
 npm run build
 ```
-/
+
 ---
 
 ## Safety & Security Boundaries
